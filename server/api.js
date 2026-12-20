@@ -575,4 +575,7 @@ r('GET', '/api/health', () => { const t = Date.now(); D.one('SELECT 1'); return 
 // full health details only for signed-in administrators
 r('GET', '/api/health/details', ctx => { ctx.need(P.SETTINGS); const t = Date.now(); D.one('SELECT 1'); return { status: 'ok', env: process.env.APP_ENV || 'development', uptimeS: Math.round(process.uptime()), dbMs: Date.now() - t, schedulerLastRun: D.setting('scheduler_last_run', null), sseClients: sse.count(), pendingRetries: D.one("SELECT COUNT(*) n FROM events WHERE status='Retry'").n, version: require('../package.json').version }; });
 
+/* ---------- operations modules (fiche technique, store, invoices and payments, funeral scheme) ---------- */
+require('./modules').register(r, { D, A, P, N, sse, caseOut, guardPeriod });
+
 module.exports = { routes, guardPeriod };

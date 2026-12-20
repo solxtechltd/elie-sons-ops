@@ -141,6 +141,7 @@ function migrate() {
   const add = (t, c, def) => { const have = cols(t); if (have.length && !have.includes(c)) db.exec('ALTER TABLE ' + t + ' ADD COLUMN ' + c + ' ' + def); };
   add('expenses', 'alloc_basis', 'TEXT'); add('expenses', 'alloc', 'TEXT'); add('bookings', 'actual', 'INTEGER NOT NULL DEFAULT 0'); add('period_locks', 'exceptions', 'TEXT'); add('gps_points', 'cid', 'TEXT'); add('finance_payments', 'note', 'TEXT'); add('finance_payments', 'authorised_by', 'TEXT');
   add('users', 'mfa_last', 'INTEGER');
+  require('./modules').migrate(add);
   add('runs', 'expected_end', 'INTEGER');
   // funeral scheme mirror: what the Platform needs on the first call (search by NIC or name, arrears, who is covered)
   [['nic', 'TEXT'], ['entry_date', 'TEXT'], ['effective_date', 'TEXT'], ['paid_to', 'TEXT'], ['last_paid', 'TEXT'], ['payment_mode', 'TEXT'], ['members', 'TEXT']].forEach(([c, t]) => add('contracts', c, t)); // projected end of a run that overruns; the planned end itself never moves
@@ -154,6 +155,7 @@ function open(dir, file) {
   db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA synchronous=NORMAL;');
   migrate();
   db.exec(SCHEMA);
+  const MOD = require('./modules'); db.exec(MOD.schema());
   db.exec('CREATE TABLE IF NOT EXISTS flower_products(id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, description TEXT, price REAL NOT NULL, stock INTEGER, lead_hours REAL NOT NULL DEFAULT 0, visual TEXT, model_file_id TEXT, photo_file_id TEXT, active INTEGER NOT NULL DEFAULT 1, created_at INTEGER)');
   db.exec('CREATE TABLE IF NOT EXISTS flower_orders(id TEXT PRIMARY KEY, case_id TEXT NOT NULL REFERENCES cases(id), status TEXT NOT NULL, deliver_to TEXT, deliver_at INTEGER, card TEXT, note TEXT, total REAL, ordered_by TEXT, ordered_at INTEGER, ordered_for TEXT, cancel_reason TEXT, delivered_at INTEGER, delivered_by TEXT, received_by TEXT)');
   db.exec('CREATE TABLE IF NOT EXISTS flower_order_lines(id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES flower_orders(id), product_id TEXT, name TEXT, qty INTEGER NOT NULL, unit_price REAL NOT NULL, ribbon TEXT, reserved INTEGER NOT NULL DEFAULT 0)');
@@ -168,6 +170,7 @@ function open(dir, file) {
   // one transport base for every vehicle, not tied to any branch (the client's yard at Pointe aux Sables); the pin is approximate until set in Settings → Locations
   db.prepare("INSERT OR IGNORE INTO locations(id, name, type, lat, lng, address, geofence_m) VALUES('BASE-PAS', 'Elie & Sons base — Pointe aux Sables', 'Base', -20.1690, 57.4680, 'Pointe aux Sables (approximate position — set the exact pin)', 200)").run();
   db.prepare("INSERT OR IGNORE INTO settings(k, v) VALUES('transport_base', '\"BASE-PAS\"')").run();
+  MOD.ensure(module.exports); // reference data of the operations modules (price list, chapels, store items…), idempotent
   return db;
 }
 const conv = p => p.map(v => v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : (v !== null && typeof v === 'object' ? JSON.stringify(v) : v));

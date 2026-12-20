@@ -11,30 +11,35 @@ const P = {
   ENERGY_W: 'energy.write', ENERGY_APPROVE: 'energy.approve', STAFF_R: 'staff.read', STAFF_W: 'staff.write', RATES: 'rates.read', TIME_W: 'time.write', TIME_SUP: 'time.approve.supervisor', TIME_HR: 'time.approve.hr',
   PAYROLL: 'payroll.export', EXP_SUBMIT: 'expense.submit', EXP_APPROVE: 'expense.approve', ACCT: 'accounting.export', EXPORT_CONFIRM: 'export.confirm', COST_R: 'cost.read', COST_APPROVE: 'cost.approve',
   FIN_R: 'finance.read', FIN_W: 'finance.write', BUDGET_W: 'budget.write', PERIOD: 'period.lock', REPORTS: 'reports.read', SETTINGS: 'settings.admin', USERS: 'users.admin', AUDIT: 'audit.read',
-  TRACK: 'tracking.read', INCIDENT_W: 'incident.write', MOBILE: 'mobile.self', BACKUP: 'backup.admin', MORGUE_W: 'morgue.write', INTAKE: 'intake.write', SALES: 'sales.write', TRANSFER: 'transfer.allocate', FLOWER_ORDER: 'flowers.order', FLOWER_SHOP: 'flowers.shop'
+  TRACK: 'tracking.read', INCIDENT_W: 'incident.write', MOBILE: 'mobile.self', BACKUP: 'backup.admin', MORGUE_W: 'morgue.write', INTAKE: 'intake.write', SALES: 'sales.write', TRANSFER: 'transfer.allocate', FLOWER_ORDER: 'flowers.order', FLOWER_SHOP: 'flowers.shop',
+  // operations modules
+  FICHE: 'fiche.write', STORE_R: 'store.read', STORE: 'store.write', BILL: 'billing.write', BILL_CONFIRM: 'billing.confirm', SCHEME_R: 'scheme.read', SCHEME: 'scheme.write', KYC: 'scheme.approve'
 };
 const ALL = Object.values(P);
-const READ = [P.DASH, P.CASE_R, P.DECEASED, P.FLEET_R, P.STAFF_R, P.RATES, P.COST_R, P.FIN_R, P.REPORTS, P.AUDIT, P.TRACK];
+const READ = [P.DASH, P.CASE_R, P.DECEASED, P.FLEET_R, P.STAFF_R, P.RATES, P.COST_R, P.FIN_R, P.REPORTS, P.AUDIT, P.TRACK, P.STORE_R, P.SCHEME_R];
 const ROLES = {
-  'Super Administrator': { perms: ALL, nav: ['dashboard', 'operations', 'planning', 'fleet', 'staff', 'finance', 'reports', 'settings'], privileged: true },
-  'Executive Management': { perms: READ.concat([P.COST_APPROVE]), nav: ['dashboard', 'operations', 'fleet', 'staff', 'finance', 'reports'], privileged: true },
-  'Finance Manager': { perms: [P.DASH, P.CASE_R, P.COST_R, P.COST_APPROVE, P.FIN_R, P.FIN_W, P.BUDGET_W, P.EXP_APPROVE, P.ACCT, P.EXPORT_CONFIRM, P.PERIOD, P.REPORTS, P.RATES, P.STAFF_R, P.FLEET_R, P.ENERGY_APPROVE, P.MAINT_APPROVE, P.AUDIT], nav: ['dashboard', 'finance', 'staff', 'reports'], privileged: true },
+  'Super Administrator': { perms: ALL, nav: ['dashboard', 'operations', 'planning', 'fleet', 'staff', 'finance', 'reports', 'settings', 'store', 'billing', 'scheme'], privileged: true },
+  'Executive Management': { perms: READ.concat([P.COST_APPROVE]), nav: ['dashboard', 'operations', 'fleet', 'staff', 'finance', 'reports', 'store', 'billing', 'scheme'], privileged: true },
+  'Finance Manager': { perms: [P.DASH, P.CASE_R, P.COST_R, P.COST_APPROVE, P.FIN_R, P.FIN_W, P.BUDGET_W, P.EXP_APPROVE, P.ACCT, P.EXPORT_CONFIRM, P.PERIOD, P.REPORTS, P.RATES, P.STAFF_R, P.FLEET_R, P.ENERGY_APPROVE, P.MAINT_APPROVE, P.AUDIT, P.BILL, P.BILL_CONFIRM, P.SCHEME_R, P.SCHEME, P.STORE_R], nav: ['dashboard', 'finance', 'staff', 'reports', 'billing', 'scheme'], privileged: true },
   'Fleet Manager': { perms: [P.DASH, P.FLEET_R, P.FLEET_W, P.DOC_VERIFY, P.DEFECT_CLEAR, P.ODO_REVIEW, P.MAINT_APPROVE, P.ENERGY_W, P.ENERGY_APPROVE, P.INCIDENT_W, P.TRACK, P.REPORTS, P.CASE_R, P.EXP_SUBMIT], nav: ['dashboard', 'fleet', 'planning', 'reports'], privileged: true },
-  'Operations Manager': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.DISPATCH, P.RUN_APPROVE, P.MISSION_CLOSE, P.FLEET_R, P.STAFF_R, P.TIME_W, P.TIME_SUP, P.TRACK, P.INCIDENT_W, P.REPORTS, P.ODO_REVIEW, P.DEFECT_CLEAR, P.EXP_SUBMIT, P.COST_R, P.MORGUE_W, P.INTAKE, P.SALES, P.TRANSFER, P.FLOWER_ORDER], nav: ['dashboard', 'operations', 'planning', 'fleet', 'staff', 'reports'], privileged: true },
+  'Operations Manager': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.DISPATCH, P.RUN_APPROVE, P.MISSION_CLOSE, P.FLEET_R, P.STAFF_R, P.TIME_W, P.TIME_SUP, P.TRACK, P.INCIDENT_W, P.REPORTS, P.ODO_REVIEW, P.DEFECT_CLEAR, P.EXP_SUBMIT, P.COST_R, P.MORGUE_W, P.INTAKE, P.SALES, P.TRANSFER, P.FLOWER_ORDER, P.FICHE, P.STORE_R, P.BILL, P.SCHEME_R], nav: ['dashboard', 'operations', 'planning', 'fleet', 'staff', 'reports', 'store', 'billing'], privileged: true },
   'Dispatcher': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.DISPATCH, P.FLEET_R, P.STAFF_R, P.TRACK, P.INCIDENT_W, P.TRANSFER, P.FLOWER_ORDER], nav: ['dashboard', 'operations', 'planning', 'fleet'], privileged: true },
-  'QC Officer': { perms: [P.DASH, P.CASE_R, P.DECEASED, P.MORGUE_W, P.TRANSFER, P.FLEET_R, P.STAFF_R, P.TRACK], nav: ['dashboard', 'operations', 'planning'] },
-  'Florist': { perms: [P.DASH, P.CASE_R, P.FLOWER_SHOP, P.FLOWER_ORDER], nav: ['dashboard', 'operations'] },
-  'Platform Agent': { perms: [P.DASH, P.CASE_R, P.DECEASED, P.INTAKE], nav: ['dashboard', 'operations'] },
-  'Sales Officer': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.INTAKE, P.SALES, P.TRACK, P.FLOWER_ORDER], nav: ['dashboard', 'operations', 'planning'] },
+  'QC Officer': { perms: [P.DASH, P.CASE_R, P.DECEASED, P.MORGUE_W, P.TRANSFER, P.FLEET_R, P.STAFF_R, P.TRACK, P.STORE_R], nav: ['dashboard', 'operations', 'planning'] },
+  'Florist': { perms: [P.DASH, P.CASE_R, P.FLOWER_SHOP, P.FLOWER_ORDER, P.STORE_R], nav: ['dashboard', 'operations'] },
+  'Platform Agent': { perms: [P.DASH, P.CASE_R, P.DECEASED, P.INTAKE, P.SCHEME_R], nav: ['dashboard', 'operations'] },
+  'Sales Officer': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.INTAKE, P.SALES, P.TRACK, P.FLOWER_ORDER, P.FICHE, P.BILL, P.STORE_R, P.SCHEME_R], nav: ['dashboard', 'operations', 'planning', 'billing'] },
   'Planning Officer': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.DISPATCH, P.FLEET_R, P.STAFF_R, P.TRACK, P.INCIDENT_W, P.TRANSFER, P.FLOWER_ORDER], nav: ['dashboard', 'operations', 'planning', 'fleet'], privileged: true },
-  'SFR': { perms: [P.MOBILE, P.EXP_SUBMIT], nav: [] },
-  'Funeral Coordinator': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.FLOWER_ORDER], nav: ['dashboard', 'operations'] },
+  'Store Manager': { perms: [P.DASH, P.CASE_R, P.STORE_R, P.STORE, P.FLOWER_ORDER], nav: ['dashboard', 'operations', 'store'] },
+  'Scheme Officer': { perms: [P.DASH, P.CASE_R, P.SCHEME_R, P.SCHEME], nav: ['dashboard', 'scheme'] },
+  'Compliance Manager': { perms: [P.DASH, P.SCHEME_R, P.SCHEME, P.KYC, P.AUDIT], nav: ['dashboard', 'scheme'] },
+  'SFR': { perms: [P.MOBILE, P.EXP_SUBMIT, P.FICHE], nav: [] },
+  'Funeral Coordinator': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.FLOWER_ORDER, P.FICHE, P.STORE_R, P.SCHEME_R], nav: ['dashboard', 'operations'] },
   'HR Officer': { perms: [P.DASH, P.STAFF_R, P.STAFF_W, P.RATES, P.TIME_W, P.TIME_HR, P.PAYROLL, P.EXPORT_CONFIRM, P.REPORTS], nav: ['dashboard', 'staff', 'reports'], privileged: true },
   'Maintenance Officer': { perms: [P.DASH, P.FLEET_R, P.FLEET_W, P.DEFECT_CLEAR, P.ODO_REVIEW, P.INCIDENT_W], nav: ['dashboard', 'fleet'] },
   'Team Leader': { perms: [P.MOBILE, P.EXP_SUBMIT], nav: [] },
   'Driver': { perms: [P.MOBILE, P.EXP_SUBMIT], nav: [] },
   'Funeral Assistant': { perms: [P.MOBILE, P.EXP_SUBMIT], nav: [] },
-  'Auditor (read-only)': { perms: READ.filter(p => p !== P.DECEASED), nav: ['dashboard', 'operations', 'fleet', 'staff', 'finance', 'reports', 'settings'], readOnly: true }
+  'Auditor (read-only)': { perms: READ.filter(p => p !== P.DECEASED), nav: ['dashboard', 'operations', 'fleet', 'staff', 'finance', 'reports', 'settings', 'store', 'billing', 'scheme'], readOnly: true }
 };
 
 function hashPassword(pw) { const salt = crypto.randomBytes(16); const h = crypto.scryptSync(pw, salt, 32, { N: 16384, r: 8, p: 1 }); return 'scrypt$' + salt.toString('hex') + '$' + h.toString('hex'); }
