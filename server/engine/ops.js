@@ -190,6 +190,9 @@ function transition(ctx, runId, to, reason) {
   if (to === 'Confirmed') { const miss = D.all('SELECT e.name FROM run_staff s JOIN employees e ON e.id=s.emp_id WHERE s.run_id=? AND s.released_at IS NULL AND s.ack_at IS NULL', runId); if (miss.length) throw new AppError(409, 'NOT_ACKNOWLEDGED', 'Waiting for acknowledgement from ' + miss.map(x => x.name).join(', ') + '.'); }
   if (to === 'Dispatched') {
     requireEligible(runId, { phase: 'dispatch', now: ctx.now }, 'Dispatch');
+    // [billing hook] dispatch gate: a funeral (or repatriation) run takes the body to the funeral, so it needs Sales's payment clearance
+    // (server/modules/billing.js dispatchGate; collection and transfer runs are not gated; setting payment_gate block|warn)
+    require('../modules/billing').dispatchGate(ctx, r);
     // snapshot the planned (committed) cost at dispatch for planned-versus-actual analysis
     const C = require('./costing'), pc = C.computeRun(runId, ctx.now), v = (D.one("SELECT MAX(version) v FROM cost_versions WHERE scope='plan' AND ref_id=?", runId).v || 0) + 1;
     D.insert('cost_versions', { id: 'PV-' + runId + '-' + v, scope: 'plan', ref_id: runId, version: v, status: 'Committed', data: JSON.stringify(pc), created_by: ctx.user.username, created_at: ctx.now, period: ymd(r.planned_start).slice(0, 7) });

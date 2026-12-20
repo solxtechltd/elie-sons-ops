@@ -3,7 +3,7 @@
    Each module exports any of: schema (SQL), migrate(add), ensure(D) — idempotent reference data run at every start
    (so an existing live database gets it too), seedDemo(D, now) — sample data for a fresh non-production database,
    routes(r, deps) — API routes. */
-const NAMES = ['core', 'fiche', 'store', 'billing', 'scheme'];
+const NAMES = ['core', 'store', 'fiche', 'billing', 'scheme', 'boards'];
 const fs = require('fs'), path = require('path');
 const MODS = NAMES.map(n => fs.existsSync(path.join(__dirname, n + '.js')) ? require('./' + n) : {});
 module.exports = {

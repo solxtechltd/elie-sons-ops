@@ -21,12 +21,14 @@ const STAGES = [
 const DEFAULT_CHECKLISTS = {
   checkin: ['Identity tag matches the case (scanned or read)', 'Fiche de morgue received and complete', 'Condition of the body noted', 'Personal effects listed and stored', 'Clothes received from the family', 'Documents received (death certificate, release form)'],
   prep: ['Preparation instructions checked against the fiche de morgue', 'Embalming decision recorded', 'Clothing and presentation instructions confirmed', 'Embalmer assigned'],
-  ready: ['Bathing done', 'Embalming done (or not required)', 'Dressed as instructed', 'Presentation and cosmetics done', 'Final identity check — tag still in place', 'Placed in coffin or on stretcher as instructed']
+  ready: ['Bathing done', 'Embalming done (or not required)', 'Dressed as instructed', 'Presentation and cosmetics done', 'Final identity check — tag still in place', 'Placed in coffin or on stretcher as instructed'],
+  // [billing hook] QC 3 — the further inspection immediately before release when the body was kept in the cold room (12 Dec spec §5)
+  pre_release: ['Identity tag still in place', 'Condition after cold storage checked', 'Presentation touched up']
 };
 /* One source of truth for which stages and QC actions apply to a service. A "Collection only" service ends at the morgue:
    the body is collected, brought to the P.A.S morgue and released to the family or the next funeral home — no QC
    preparation, cold room or funeral site. Every other service goes through all stages. */
-const QC_ACTIONS = ['checkin', 'prep_approved', 'ready', 'cold_room', 'released'];
+const QC_ACTIONS = ['checkin', 'prep_approved', 'ready', 'cold_room', 'pre_release', 'released']; // pre_release = QC 3 after the cold room [billing hook]
 const isCollectionOnly = serviceType => /Collection only/i.test(serviceType || '');
 function applies(serviceType) {
   return isCollectionOnly(serviceType) ? { stages: ['registered', 'to_morgue', 'at_morgue', 'completed'], actions: ['released'] } : { stages: STAGES.map(s => s.key), actions: QC_ACTIONS.slice() };
@@ -95,7 +97,14 @@ function status(c) {
 function nextActions(ev, ap) {
   const has = k => ev.some(x => x.kind === k);
   if (!ap.actions.includes('checkin')) return ap.actions.filter(a => !has(a));
-  return !has('checkin') ? ['checkin'] : !has('prep_approved') ? ['prep_approved'] : !has('ready') ? ['ready'] : ['cold_room'].concat(has('released') ? [] : ['released']);
+  // [billing hook] after a stay in the cold room, QC 3 (pre_release) must pass before the release is offered
+  const qc3 = needsQc3(ev);
+  return !has('checkin') ? ['checkin'] : !has('prep_approved') ? ['prep_approved'] : !has('ready') ? ['ready'] : ['cold_room'].concat(qc3 ? ['pre_release'] : has('released') ? [] : ['released']);
+}
+/** [billing hook] True when the body went to the cold room and no passing QC 3 (pre-release) check was recorded after its last entry. */
+function needsQc3(ev) {
+  const lastCold = ev.filter(x => x.kind === 'cold_room').pop(); if (!lastCold) return false;
+  return !ev.some(x => x.kind === 'pre_release' && x.data && x.data.pass && (x.at > lastCold.at || (x.at === lastCold.at && ev.indexOf(x) > ev.indexOf(lastCold))));
 }
 function nextStep(cur, c) {
   if (cur === 0 && c.intake_status === 'New') return 'Sales Operation: sort by client type and assign the SFR';
@@ -134,6 +143,7 @@ function record(ctx, caseId, b) {
       if (code) { if (code !== c.internal_ref) throw new AppError(409, 'ID_MISMATCH', 'The identity code does not match this case. Do not accept the body — call the Operations Manager.'); data.idVerified = true; }
       else { if (!String(b.note || '').trim()) throw new AppError(400, 'ID_REQUIRED', 'Scan or type the identity code from the tag, or explain in the note why it could not be read.'); data.idVerified = false; }
       Object.assign(data, ticks(CL.checkin));
+      data.tag = require('../modules/billing').issueTag(ctx, caseId); // [billing hook] body tag ES-YYYY-NNNNN issued at morgue entry (26 Nov module 4)
     } else if (kind === 'prep_approved') {
       need('checkin', 'Check the body in first.'); if (has('prep_approved')) throw new AppError(409, 'ALREADY_DONE', 'The preparation checklist is already approved.');
       Object.assign(data, ticks(CL.prep)); data.embalmer = str(b.embalmer, 'Embalmer', { max: 120 }); data.embalming = !!b.embalming;
@@ -142,19 +152,27 @@ function record(ctx, caseId, b) {
       Object.assign(data, ticks(CL.ready));
     } else if (kind === 'cold_room') {
       need('ready', 'Complete the QC checklist first.'); data.place = str(b.place, 'Cold room place (e.g. CR-1 / tray 4)', { max: 60 });
+    } else if (kind === 'pre_release') { // [billing hook] QC 3: inspection immediately before release, after the cold room; an unticked item is a hold
+      need('ready', 'Complete the QC checklist first.'); need('cold_room', 'QC 3 applies only after a stay in the cold room.');
+      if (!needsQc3(ev)) throw new AppError(409, 'ALREADY_DONE', 'QC 3 has already passed since the body left the cold room.');
+      Object.assign(data, ticks(CL.pre_release)); data.pass = !data.missing.length; data.cold_exit = now; data.place = (ev.filter(x => x.kind === 'cold_room').pop().data || {}).place || null;
     } else if (kind === 'released') {
       if (isCollectionOnly(c.service_type)) { if (!status(c).stages[2].at && !String(b.note || '').trim()) throw new AppError(409, 'NOT_ARRIVED', 'No arrival at the morgue is recorded for this case. Explain in the note.'); }
       else need('ready', 'Complete the QC checklist first.');
       if (has('released')) throw new AppError(409, 'ALREADY_DONE', 'Already released.');
+      // [billing hook] release gate: QC 3 after the cold room, then the payment clearance (server/modules/billing.js)
+      if (!isCollectionOnly(c.service_type) && needsQc3(ev)) throw new AppError(409, 'QC3_REQUIRED', 'The body was kept in the cold room: record a passing QC 3 pre-release check before the release.');
+      const pay = require('../modules/billing').releaseGate(ctx, c); if (pay.warning) data.payment_warning = pay.warning;
       data.to = str(b.to, isCollectionOnly(c.service_type) ? 'Released to (family member or funeral home)' : 'Released to (transfer team or hearse driver)', { max: 120 }); if (b.runId) data.run = String(b.runId);
     } else throw new AppError(400, 'ACTION', 'Unknown QC step.');
     const id = rid('MG'), note = b.note ? String(b.note).slice(0, 1000) : null;
     D.insert('morgue_events', { id, case_id: caseId, kind, at: now, user_id: ctx.user.id, username: ctx.user.username, data: JSON.stringify(data), note });
-    D.audit(ctx, 'Funeral status', caseId, 'QC — ' + ({ checkin: 'body checked in', prep_approved: 'preparation checklist approved', ready: 'QC checklist completed', cold_room: 'placed in cold room', released: isCollectionOnly(c.service_type) ? 'released to the family or funeral home' : 'released to transfer team' })[kind], null, data, note);
+    D.audit(ctx, 'Funeral status', caseId, 'QC — ' + ({ checkin: 'body checked in', prep_approved: 'preparation checklist approved', ready: 'QC checklist completed', cold_room: 'placed in cold room', pre_release: data.pass ? 'QC 3 pre-release check passed' : 'QC 3 pre-release check on hold', released: isCollectionOnly(c.service_type) ? 'released to the family or funeral home' : 'released to transfer team' })[kind], null, data, note);
     if (kind === 'checkin' && !data.idVerified) N.notify({ role: 'Operations Manager', title: 'Body checked in without identity scan — ' + caseId, body: note || '', prio: 'High', link: 'case:' + caseId, dedupe: 'qcid:' + caseId });
     if ((data.missing || []).length) N.notify({ role: 'Operations Manager', title: 'QC checklist with open items — ' + caseId, body: data.missing.join('; ') + (note ? ' · ' + note : ''), link: 'case:' + caseId, dedupe: 'qcmiss:' + id });
+    if (kind === 'released') require('../modules/billing').afterRelease(ctx, caseId); // [billing hook] emits 'case.released'
     require('../services/sse').change('case', caseId);
-    return { ok: true, id, status: status(D.one('SELECT * FROM cases WHERE id=?', caseId)) };
+    return Object.assign({ ok: true, id, status: status(D.one('SELECT * FROM cases WHERE id=?', caseId)) }, data.tag ? { tag: data.tag } : {}, data.payment_warning ? { warning: data.payment_warning } : {});
   });
 }
 /** Control at the morgue door: a vehicle may only collect a body the QC Officer has checked in and completed. */

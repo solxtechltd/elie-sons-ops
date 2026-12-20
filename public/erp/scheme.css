@@ -1,1 +1,30 @@
-/* scheme module styles */
+/* Funeral Scheme module (contracts, KYC, invoices, arrears, Repatriation & Tombscare) — ERP 001 look, sch- prefix */
+.sch{display:flex;flex-direction:column;gap:14px}
+.sch-head{align-items:center;flex-wrap:wrap;gap:8px}
+.sch-head h3{margin:0}
+.sch-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.sch-search{display:flex;gap:6px;align-items:center;flex:1 1 280px;max-width:480px}
+.sch-search input{flex:1;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff}
+.sch-seg button{min-height:34px}
+.sch-batch{align-items:center;gap:8px;flex-wrap:wrap}
+.sch-h4{margin:4px 0;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.sch-tab{display:flex;flex-direction:column;gap:10px}
+.sch-req{display:flex;flex-wrap:wrap;gap:6px}
+.sch-req .sch-have{border-color:var(--ok);color:var(--ok);background:var(--okb)}
+.sch-req .sch-miss{border-color:var(--warn);color:var(--warn);background:var(--warnb)}
+.fc-banner.sch-off{background:var(--panel);color:var(--muted)}
+.sch-buckets{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.sch-bucket{cursor:pointer;text-align:left;font:inherit}
+.sch-bucket.on{border-color:var(--navy);box-shadow:0 0 0 2px var(--navy) inset}
+.sch-bucket .v{font-size:22px}
+.sch-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.sch-plan .bar{align-items:center;gap:8px}
+.sch-ent{width:100%}
+.sch-ent input,.sch-ent select{width:100%;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:#fff}
+.sch-ent td.r input{max-width:110px;text-align:right}
+.sch-ent input:disabled,.sch-ent select:disabled{background:var(--panel);color:var(--muted)}
+.sch-wait{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.sch-ev{display:flex;flex-wrap:wrap;gap:6px}
+.sch .btn.danger{border-color:var(--bad);color:var(--bad)}
+.sch .btn.danger:hover{background:var(--badb)}
+@media (max-width:700px){.sch-head .btn{flex:1 1 auto}.sch-search{max-width:none}}

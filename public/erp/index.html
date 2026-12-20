@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Elie & Sons Fleet Operations</title>
+<title>Elie & Sons — Funeral ERP</title>
 <link rel="icon" href="/m/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="fiche.css">
 <link rel="stylesheet" href="store.css">
@@ -17,7 +17,7 @@
 <body>
 <div id="login" class="login" hidden>
   <form id="loginForm" class="lbox" autocomplete="on">
-    <b class="brand">Elie &amp; Sons</b><span class="muted">Fleet Operations · ERP</span>
+    <b class="brand">Elie &amp; Sons</b><span class="muted">Funeral ERP</span>
     <label>Username<input name="username" autocomplete="username" required></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
     <label id="otpRow" hidden>Authenticator code<input name="otp" inputmode="numeric" autocomplete="one-time-code"></label>
@@ -27,7 +27,7 @@
   </form>
 </div>
 <div id="app" class="app" hidden>
-  <aside class="side" id="side"><div class="brandbox"><b class="brand">Elie &amp; Sons</b><span>Fleet Operations</span></div><nav id="nav" aria-label="Main"></nav><div class="who" id="who"></div></aside>
+  <aside class="side" id="side"><div class="brandbox"><b class="brand">Elie &amp; Sons</b><span>Funeral ERP</span></div><nav id="nav" aria-label="Main"></nav><div class="who" id="who"></div></aside>
   <div class="main">
     <header class="top"><button class="btn menu" data-act="menu" aria-label="Menu">☰</button><h1 id="title"></h1><span class="sp"></span><div class="gsearch"><input id="gq" type="search" placeholder="Search case, contract, deceased, vehicle, employee…" autocomplete="off" aria-label="Search"><div id="gres" class="gres" hidden></div></div><span id="live" class="pill" title="Real-time connection">●</span><button class="btn" data-act="notif" id="bell">🔔 <span id="bellN" class="b">0</span></button><select id="lang" aria-label="Language"><option value="en">EN</option><option value="fr">FR</option></select><button class="btn" data-act="logout">Sign out</button></header>
     <div class="subnav" id="subnav"></div>

@@ -154,6 +154,9 @@ function sortCase(ctx, caseId, b) {
 function notifyEmp(empId, title, body, link) { const u = D.one('SELECT id FROM users WHERE employee_id=? AND active=1', empId); if (u) N.notify({ userId: u.id, title, body, prio: 'High', link, dedupe: title + '|' + empId }); }
 /** Activation: the family confirms the service (active client). Quotation and not-yet-deceased clients are first changed to the agreed type. */
 function activate(ctx, caseId, b) {
+  // [billing hook] start gate: a Scheme case with unpaid contributions is put On hold (kept even when activation is refused) and cannot
+  // start until Sales records the arrears settlement (server/modules/billing.js startGate; setting payment_gate block|warn).
+  const gate = require('../modules/billing').startGate(ctx, caseId);
   return D.tx(() => {
     const c = getCase(caseId); ctx.scope(c.branch_id, c.entity_id);
     if (c.intake_status === 'Active') throw new AppError(409, 'ALREADY_DONE', 'The case is already active.');
@@ -168,7 +171,7 @@ function activate(ctx, caseId, b) {
     D.update('cases', caseId, ch);
     D.audit(ctx, 'Funeral case', caseId, 'Case activated', { intake: c.intake_status }, { intake: 'Active', service: ch.service_type }, b.note);
     notifyEmp(c.sfr_id, 'Case activated — ' + caseId, 'Go to ' + ((loc(ch.loc_deceased || c.loc_deceased) || {}).name || 'the place of death') + '. The transfer team will be confirmed in the app.', 'case:' + caseId);
-    sse.change('case', caseId); return { ok: true };
+    sse.change('case', caseId); return gate.warning ? { ok: true, warning: gate.warning } : { ok: true }; // [billing hook] warn mode
   });
 }
 /* ---------- 3–4. transfer request to the QC Officer and allocation of the transfer team ---------- */

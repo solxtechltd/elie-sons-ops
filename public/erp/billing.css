@@ -1,1 +1,24 @@
-/* billing module styles */
+/* billing module styles (Invoices & Payments) — ERP 001 look: white cards, 12px radius, pill tags, tiles, segmented buttons */
+.bl-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.bl-head h2{margin:0 0 2px}
+.bl-tiles{margin:0 0 12px}
+.bl-tbtn{text-align:left;cursor:pointer;font:inherit;color:inherit}
+.bl-tbtn.on{border-color:var(--navy);box-shadow:0 0 0 2px var(--infob, rgba(79,70,229,.15))}
+.bl-filters{flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.bl-filters input,.bl-filters select{min-width:180px}
+.bl-due{color:var(--bad)}
+.bl-cover{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--okb);color:var(--ok);margin-left:4px;white-space:nowrap}
+.bl-totals{display:flex;justify-content:flex-end;margin-top:8px}
+.bl-totals .kv{min-width:260px}
+.bl-panel{border-radius:12px;margin-bottom:12px}
+.bl-sub{margin-top:12px}
+.bl-sub h4{margin:0 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.bl-tag{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}
+.bl-tag code{font-size:14px;font-weight:700}
+.bl-tag.off code{text-decoration:line-through;color:var(--muted)}
+.bl-confirm{border-radius:12px;margin-bottom:14px;border-color:var(--warn)}
+.bl-check{list-style:none;padding:0;margin:0 0 6px}
+.bl-check li{padding:4px 0}
+.bl-check li.ok{color:var(--ok)}
+.bl-check li.no{color:var(--bad)}
+.bl-check .muted{color:var(--muted);font-size:12px}

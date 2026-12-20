@@ -1,1 +1,25 @@
-/* store module styles */
+/* Store & Rentals — ERP 001 look (white cards, 12px radius, tiles, segmented buttons, pills). Prefix: st- */
+.st .fc-head h3{margin:0}
+.st-card{padding:14px 16px;gap:10px}
+.st-card .tw{border-radius:10px}
+.st-card h4{margin:8px 0 2px}
+.st-seg button .st-n{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:var(--panel);color:var(--muted);font-size:12px}
+.st-seg button.on .st-n{background:rgba(255,255,255,.22);color:#fff}
+.st-link{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--navy);cursor:pointer;text-align:left}
+.st-link:hover{text-decoration:underline}
+.st .fc-tile.bad .v{color:var(--bad)}
+.st .fc-pill input[type=date]{border:0;background:transparent;font-weight:600;padding:0;min-height:0}
+.st-pick .bar{align-items:center;gap:8px;flex-wrap:wrap}
+.st-sign{display:none;gap:24px;flex-wrap:wrap;font-size:13px;color:var(--muted);padding-top:6px}
+.st-print-head{display:none}
+.st-pre{white-space:pre-line}
+.st-neg{color:var(--bad)}
+.st-casepanel .bar{align-items:center;gap:8px;flex-wrap:wrap}
+.st td .btn.sm+.btn.sm{margin-left:4px}
+@media print{
+  .st-noprint,.st .fc-seg,.st .fc-tiles,.st .btn{display:none!important}
+  .st-print-head{display:block}.st-print-head h2{margin:0 0 4px}
+  .st-sign{display:flex}
+  .st-card{border:1px solid #999;break-inside:avoid;margin-bottom:10px}
+  .st .tw{border:0}.st th{position:static}
+}

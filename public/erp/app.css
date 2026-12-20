@@ -136,3 +136,37 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fc-act{justify-content:space-between}
 .fc-okdot{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--okb);color:var(--ok);font-weight:700}
 .fc-sum{display:flex;flex-direction:column;gap:6px}
+
+/* =========================================================================
+   ERP 001 theme (Elie & Sons — Funeral ERP): light grey page, white cards with 12px corners, Inter,
+   indigo primary, white sidebar with an indigo active item. Applied over the rules above.
+   ========================================================================= */
+:root{--bg:#F7F7FA;--panel:#F4F4F7;--ink:#18181B;--muted:#52525B;--line:#E4E4E7;--navy:#4338CA;--navy2:#3730A3;--ok:#16A34A;--okb:#ECFDF3;--info:#4338CA;--infob:#EEF2FF;--warn:#92400E;--warnb:#FFFBEB;--bad:#DC2626;--badb:#FEF2F2;--act:#0E7490;--actb:#ECFEFF}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;background:var(--bg)}
+.brand{font:700 18px/1.2 Inter,system-ui,sans-serif;letter-spacing:-.01em}
+#login{background:var(--bg)}.lbox{border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(24,24,27,.06)}.lbox .brand{color:var(--ink)}
+.app{grid-template-columns:232px minmax(0,1fr)}
+.side{background:#fff;color:var(--ink);border-right:1px solid var(--line)}
+.brandbox{padding:24px 24px 16px;border-bottom:0}.brandbox .brand{color:var(--ink)}.brandbox span{color:#71717A;font-size:12px}
+nav{padding:0 12px;display:flex;flex-direction:column;gap:4px}
+nav a{display:flex;align-items:center;min-height:42px;padding:0 12px;border-radius:10px;border-left:0;color:#3F3F46;font-weight:600;font-size:14px}
+nav a:hover{background:var(--bg)}nav a.on{background:#EEF2FF;color:#3730A3;border-left:0}
+nav a.allmods{color:#71717A;font-size:13px;border-bottom:0;margin-bottom:6px}
+.who{color:#52525B;border-top:1px solid var(--line)}
+.top{background:rgba(247,247,250,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:14px 28px}
+.top h1{font-size:22px;font-weight:700;color:var(--ink)}
+.subnav{background:transparent;padding:0 28px;gap:4px}
+.subnav a{border-bottom:2px solid transparent;color:#52525B}.subnav a.on{color:#3730A3;border-bottom-color:#4338CA}
+.content{padding:24px 28px 56px;max-width:1320px}
+.panel,.kc,.tw{border-radius:12px;background:#fff}
+.panel{padding:16px 18px}
+.btn{border-radius:10px;min-height:38px;padding:0 14px;color:var(--ink)}.btn.sm{border-radius:8px;min-height:30px}
+.btn.pri{background:#4338CA;border-color:#4338CA;color:#fff}.btn.pri:hover{background:#3730A3;border-color:#3730A3}
+input,select,textarea{border-radius:10px;min-height:40px}input:focus,select:focus,textarea:focus{outline:2px solid #4338CA;outline-offset:1px}
+:focus-visible{outline:2px solid #4338CA}
+th{background:#FAFAFB;color:#71717A}
+.b{border-radius:999px;padding:2px 10px}
+.iss{border-radius:10px}
+.mbox{border-radius:18px}.mhead{background:#fff;border-radius:18px 18px 0 0}
+h2,.kc .v{color:var(--ink)}
+.fc-banner.ok{background:#ECFDF3;color:#14532D}.fc-banner.warn{background:#FFFBEB;color:#78350F}

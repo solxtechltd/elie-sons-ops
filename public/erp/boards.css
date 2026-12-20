@@ -1,1 +1,16 @@
-/* boards module styles */
+/* Directors' case board and funeral day sheet */
+.bd-cols{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px}
+.bd-col{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:120px}
+.bd-col h3{margin:0 0 2px;font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.bd-card{display:flex;flex-direction:column;gap:4px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px;color:inherit;text-decoration:none}
+.bd-card:hover{border-color:var(--navy)}.bd-card.flag{border-left:4px solid var(--warn)}
+.bd-top{display:flex;justify-content:space-between;gap:6px;font-size:13px}.bd-stage{font-size:11px;color:var(--muted);text-align:right}
+.bd-name{font-weight:600}.bd-meta{display:flex;flex-direction:column;font-size:12px;color:var(--muted)}.bd-warn{color:var(--warn);font-weight:600}
+.bd-chips{display:flex;flex-wrap:wrap;gap:4px}.bd-flag{font-size:12px;color:var(--warn);background:var(--warnb);border-radius:6px;padding:2px 6px}
+.bd-legend{margin:0 0 12px;padding-left:22px;line-height:1.8}
+.ds-title{margin:0 0 10px}
+.ds-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.ds-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;break-inside:avoid}
+.ds-head{display:flex;gap:10px;align-items:center}.ds-slot{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700}
+.ds-t{width:100%;border-collapse:collapse;font-size:13px}.ds-t th{width:56px;text-align:left;color:var(--muted);font-weight:700;vertical-align:top;padding:3px 6px 3px 0}.ds-t td{padding:3px 0;border-bottom:1px solid var(--line)}
+@media print{.noprint,.side,#subnav,.top{display:none!important}.ds-grid{grid-template-columns:repeat(2,1fr)}.ds-card{border-color:#999}}
