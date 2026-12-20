@@ -4,5 +4,10 @@
 const schema = `
 CREATE TABLE IF NOT EXISTS plan_entitlements(plan TEXT NOT NULL, item_id TEXT NOT NULL, qty REAL NOT NULL DEFAULT 1, note TEXT, PRIMARY KEY(plan, item_id));
 `;
-function entitlementsFor(plan) { const D = require('../db'); return plan ? D.all('SELECT item_id, qty, note FROM plan_entitlements WHERE plan=?', plan) : []; }
+function entitlementsFor(plan, caseId) {
+  const D = require('../db');
+  // the scheme system may send the items a case's plan covers; they take precedence over the plan table
+  if (caseId) { const e = require('./schemelink').entitlementsFor(caseId); if (e && e.length) return e; }
+  return plan ? D.all('SELECT item_id, qty, note FROM plan_entitlements WHERE plan=?', plan) : [];
+}
 module.exports = { schema, entitlementsFor };

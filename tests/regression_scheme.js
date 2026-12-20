@@ -3,6 +3,7 @@
 /* Funeral Scheme administration — onboarding with KYC and Compliance approval, member deaths (single vs family contracts),
    monthly contribution invoices (INVYYYY/MM/NNNN, never twice), payments and arrears ageing, batch edits, the plan entitlements
    editor, Repatriation and Tombscare. Runs the server on a fresh sample database. Usage: node --no-warnings tests/regression_scheme.js */
+process.env.SCHEME_SYSTEM = 'internal'; // these checks cover the former in-app scheme (dormant unless SCHEME_SYSTEM=internal); regression_schemelink covers the separate system
 process.env.LOGIN_RATE_LIMIT = '1000';
 const fs = require('fs'), path = require('path'), os = require('os');
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-scheme-'));

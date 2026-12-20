@@ -173,6 +173,7 @@ function maskData(data) {
 }
 /** The scheme plan of the case: the contract's plan, else the plan noted on the call sheet. */
 function planOf(c) {
+  const ext = require('./schemelink').planFor(c.id); if (ext) return ext; // the plan the scheme system confirmed
   if (c.contract_no) { const k = D.one('SELECT scheme FROM contracts WHERE no=?', c.contract_no); if (k && k.scheme) return k.scheme; }
   const sh = D.J(c.call_sheet, {}); return sh.scheme_plan || null;
 }
@@ -183,7 +184,7 @@ const priceMap = () => Object.fromEntries(D.all('SELECT * FROM price_items').map
    Plan entitlements are priced 0 up to the entitled quantity; in a one-choice section a different choice than the plan's is an upgrade
    charged at the difference; the rest is charged at the price list. A missing price stays null (completion is then refused). */
 function priceLines(caseId, plan, sel) {
-  const P = priceMap(), ent = Object.fromEntries(core.entitlementsFor(plan).map(e => [e.item_id, Number(e.qty) || 0]));
+  const P = priceMap(), ent = Object.fromEntries(core.entitlementsFor(plan, caseId).map(e => [e.item_id, Number(e.qty) || 0]));
   const want = new Map(); const custom = [];
   (sel || []).forEach(x => {
     if (!x) return;
@@ -302,7 +303,7 @@ function ficheOut(ctx, c, f, acc) {
     case: { id: c.id, deceased: acc.seeDeceased ? c.deceased : 'Restricted', client_type: c.client_type, contract_no: c.contract_no, status: c.status, intake_status: c.intake_status, sfr_id: c.sfr_id,
       sfr: c.sfr_id ? ((D.one('SELECT name FROM employees WHERE id=?', c.sfr_id) || {}).name || c.sfr_id) : null, branch_id: c.branch_id, service_type: c.service_type, funeral_at: c.funeral_at },
     fiche: out, nic_info: nic, lines: D.all('SELECT * FROM fiche_lines WHERE case_id=? ORDER BY sort', c.id), documents: docs, bookings,
-    plan, entitlements: core.entitlementsFor(plan).map(e => Object.assign({}, e, { label: (P[e.item_id] || ITEM[e.item_id] || {}).en || e.item_id })),
+    plan, entitlements: core.entitlementsFor(plan, f.case_id).map(e => Object.assign({}, e, { label: (P[e.item_id] || ITEM[e.item_id] || {}).en || e.item_id })),
     catalogue: catalogueOut(P), facilities: FAC().filter(x => x.active), options: { medical: MEDICAL, religions: RELIGIONS, doc_types: DOC_TYPES, doc_status: DOC_STATUS, buffer_min: bufferMin() },
     history: historyOf(c.id), gaps: f.status === 'Draft' ? gaps(c, f).missing : [], can: { write: ctx.can(ctx.P.FICHE) && !ctx.readOnly, settings: ctx.can(ctx.P.SETTINGS), deceased: acc.seeDeceased }
   };
@@ -370,7 +371,7 @@ function create(ctx, caseId) {
   D.insert('fiches', { case_id: caseId, status: 'Draft', rev: 0, data: JSON.stringify(data), plan, total: 0, plan_cover: 0, advance: 0, balance: 0, created_at: ctx.now, created_by: ctx.user.username, updated_at: ctx.now, updated_by: ctx.user.username });
   DEFAULT_DOCS.forEach(([t, p]) => { if (!D.one('SELECT 1 FROM case_documents WHERE case_id=? AND doc_type=? AND person=?', caseId, t, p)) D.insert('case_documents', { id: rid('CD'), case_id: caseId, doc_type: t, person: p, status: 'Missing' }); });
   // the plan's entitlements are ticked automatically
-  const ent = core.entitlementsFor(plan).filter(e => ITEM[e.item_id]);
+  const ent = core.entitlementsFor(plan, caseId).filter(e => ITEM[e.item_id]);
   if (ent.length) {
     const seen = new Set(), sel = [];
     ent.forEach(e => { const s = ITEM[e.item_id].section; if (SECTION[s].one) { if (seen.has(s)) return; seen.add(s); } sel.push({ item_id: e.item_id, qty: e.qty }); });

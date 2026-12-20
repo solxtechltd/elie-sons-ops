@@ -15,9 +15,11 @@
   const q = (label, body) => `<div class="fc-q"><div class="fc-ql">${E(T(label))}</div>${body}</div>`;
   const today = () => new Date().toISOString().slice(0, 10);
   const owing = s => s && s.months_outstanding > 0;
+  // the scheme is administered in a separate system: the first call only notes the FS number and hands the case over
+  const EXT = () => !!(opts.scheme_system && opts.scheme_system.external), SYS = () => (opts.scheme_system && opts.scheme_system.name) || T('the scheme system');
 
   function steps() {
-    return `<ol class="fc-steps">${STEPS.map((s, i) => { const n = i + 1, skip = n === 2 && F.scheme === false; return `<li class="${n === F.step ? 'on' : n < F.step ? 'done' : ''}${skip ? ' skip' : ''}"><span class="dot">${n < F.step && !skip ? '✓' : n}</span><span>${E(T(s))}</span></li>`; }).join('')}</ol>`;
+    return `<ol class="fc-steps">${STEPS.map((s, i) => { const n = i + 1, skip = n === 2 && F.scheme === false; return `<li class="${n === F.step ? 'on' : n < F.step ? 'done' : ''}${skip ? ' skip' : ''}"><span class="dot">${n < F.step && !skip ? '✓' : n}</span><span>${E(T(n === 2 && EXT() ? 'Scheme details' : s))}</span></li>`; }).join('')}</ol>`;
   }
   function head() {
     return `<div class="bar fc-head"><h3 style="margin:0">${E(T('First call'))}</h3><div class="fc-pills">${F.created ? `<span class="fc-pill"><small>${E(T('Case'))}</small>${E(F.created.id)}</span>` : ''}<span class="fc-pill"><small>${E(T('Call received'))}</small>${E(fdt(F.at))}</span><span class="fc-pill"><small>${E(T('Taken by'))}</small>${E(S.me.employee ? S.me.employee.name : S.me.username)}</span>
@@ -26,7 +28,7 @@
   /* 1 — scheme client? */
   function step1() {
     return `<h3>${E(T('Is the deceased a Funeral Scheme client?'))}</h3><div class="fc-choice">
-      <button type="button" class="fc-opt" data-fc="yes"><b>${E(T('Yes'))}</b><span>${E(T('Find the client in the scheme'))}</span></button>
+      <button type="button" class="fc-opt" data-fc="yes"><b>${E(T('Yes'))}</b><span>${E(EXT() ? T('Handed to') + ' ' + SYS() + ' ' + T('after the call') : T('Find the client in the scheme'))}</span></button>
       <button type="button" class="fc-opt" data-fc="no"><b>${E(T('No'))}</b><span>${E(T('Continue without the scheme'))}</span></button></div>`;
   }
   /* 2 — find the scheme client, then who passed away */
@@ -42,6 +44,10 @@
         <label class="fc-mem${F.member === -1 ? ' on' : ''}"><input type="radio" name="fcMem" value="-1"${F.member === -1 ? ' checked' : ''}> ${E(T('Someone not listed on this contract'))}</label></div>`)}`;
   }
   function step2() {
+    if (EXT()) return `<h3>${E(T('Scheme client'))}</h3>
+      <div class="iss">${E(T('The contract, arrears and plan are checked in'))} <b>${E(SYS())}</b>. ${E(T('Note what the family can tell you; the case is sent there when you register the call.'))}</div>
+      <div class="fg">${inp('fs_number', 'FS number (if the family has it)', { ph: 'FS-000123' })}${inp('scheme_holder', 'Contract holder', { w: 'w2' })}${inp('scheme_member', 'Covered member who passed away', { w: 'w2' })}</div>
+      <div class="bar fc-act"><button type="button" class="btn" data-fc="back">${E(T('Back'))}</button><button type="button" class="btn pri" data-fc="next2">${E(T('Next'))}</button></div>`;
     return `<h3>${E(T('Find the scheme client'))}</h3>
       <label class="f">${E(T('Search'))}<input id="fcQ" type="search" placeholder="${E(T('Name, NIC or FS number'))}" value="${E(F.q)}" autocomplete="off"></label>
       <div id="fcRes">${results()}</div>
@@ -87,8 +93,8 @@
     const c = F.created, d = c.body;
     const row = (k, v) => v ? tile(k, v) : '';
     return `<div class="bar" style="justify-content:flex-start;gap:10px"><span class="fc-okdot">✓</span><h3 style="margin:0">${E(T('Case created'))} — ${E(c.id)}</h3></div>
-      <p class="note">${E(T('Sales and the heads of Operations, Fleet and QC have been alerted. Sales assigns the SFR from the Sales operation list.'))}</p>
-      <div class="fc-sum"><h4>${E(T('Scheme'))}</h4><div class="fc-tiles">${d.fs_number ? row('FS number', d.fs_number) + row('Plan', d.scheme_plan) + row('Arrears', d.scheme_arrears || T('None')) : row('Scheme client', T('No')) + row('Client type', T(d.client_type || 'To sort'))}</div>
+      <p class="note">${E(T('Sales, the coordinator and the heads of Operations, Fleet and QC have been alerted. The coordinator assigns the SFR.'))}${d.client_type === 'Scheme' && EXT() ? ' ' + E(T('The case has been sent to')) + ' ' + E(SYS()) + ' ' + E(T('for the contract, arrears and plan.')) : ''}</p>
+      <div class="fc-sum"><h4>${E(T('Scheme'))}</h4><div class="fc-tiles">${d.client_type === 'Scheme' && EXT() ? row('FS number', d.fs_number || T('Not given')) + row('Contract holder', d.scheme_holder) + row('Checked in', SYS()) : d.fs_number ? row('FS number', d.fs_number) + row('Plan', d.scheme_plan) + row('Arrears', d.scheme_arrears || T('None')) : row('Scheme client', T('No')) + row('Client type', T(d.client_type || 'To sort'))}</div>
         <h4>${E(T('The deceased'))}</h4><div class="fc-tiles">${row('Name', d.deceased)}${row('Cause of death', T(d.cause || ''))}${row('Place of death', [d.death_place === 'Outside Mauritius' ? d.death_country : d.place_kind, d.place_detail].filter(Boolean).join(' · '))}${row('Doctor', [T(d.doctor_kind || ''), d.doctor_name].filter(Boolean).join(' · '))}</div>
         <h4>${E(T('Caller'))}</h4><div class="fc-tiles">${row('Contact person', d.contact_name)}${row('Telephone', [d.tel1, d.tel2, d.tel_more].filter(Boolean).join(' · '))}${row('Relationship', T(d.relationship || ''))}</div></div>
       <div class="bar fc-act"><button type="button" class="btn" data-fc="again">${E(T('New call'))}</button><a class="btn pri" href="#/operations/cases/${encodeURIComponent(c.id)}">${E(T('Open the case'))}</a></div>`;
@@ -115,7 +121,9 @@
     if (d.no_caller) b.no_caller = true;
     if (!b.branch_id && S.ref.branches && S.ref.branches[0]) b.branch_id = S.ref.branches[0].id;
     b.call_at = F.at; // milliseconds: the server keeps Mauritius time
-    if (F.scheme) {
+    if (F.scheme === 'ext') {
+      b.client_type = 'Scheme'; ['fs_number', 'scheme_holder', 'scheme_member'].forEach(k => { if (d[k]) b[k] = String(d[k]).trim(); });
+    } else if (F.scheme) {
       const s = F.scheme; b.fs_number = s.no; if (s.plan) b.scheme_plan = s.plan; if (s.entry_date) b.scheme_entry = s.entry_date; if (s.effective_date) b.scheme_effective = s.effective_date; if (s.payment_mode && (opts.scheme_payment_mode || []).includes(s.payment_mode)) b.scheme_payment_mode = s.payment_mode;
       if (s.months_outstanding != null) b.scheme_arrears = s.months_outstanding ? s.months_outstanding + ' month(s)' : 'None';
       if (F.member >= 0 && s.members[F.member]) b.scheme_member = s.members[F.member].name.slice(0, 120); else b.scheme_comment = 'The deceased is not listed on this contract — Sales to check cover.';
@@ -144,7 +152,8 @@
     V.addEventListener('click', ev => {
       const s = ev.target.closest('.fc-seg button'); if (s) { const k = s.parentNode.dataset.seg, v = s.dataset.v; set(k, val(k) === v ? '' : v); if (k === 'death_place' || k === 'place_kind') { set('loc_deceased', ''); } if (k === 'doc') set('esdoc', ''); FC.dirty = true; draw(); return; }
       const b = ev.target.closest('[data-fc]'); if (!b) return; const a = b.dataset.fc;
-      if (a === 'yes') { F.scheme = null; F.member = null; F.step = 2; draw(); setTimeout(() => { const i = V.querySelector('#fcQ'); if (i) i.focus(); }); }
+      if (a === 'yes' && EXT()) { F.scheme = 'ext'; F.member = null; F.step = 2; draw(); setTimeout(() => { const i = V.querySelector('[data-k=fs_number]'); if (i) i.focus(); }); }
+      else if (a === 'yes') { F.scheme = null; F.member = null; F.step = 2; draw(); setTimeout(() => { const i = V.querySelector('#fcQ'); if (i) i.focus(); }); }
       else if (a === 'no') { F.scheme = false; F.member = null; F.step = 3; draw(); }
       else if (a === 'pick') { F.scheme = F.results[+b.dataset.i]; F.member = F.scheme.members.length === 1 ? 0 : null; if (F.member === 0) fillMember(); FC.dirty = true; draw(); }
       else if (a === 'next2') { F.step = 3; draw(); }

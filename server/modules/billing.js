@@ -370,11 +370,11 @@ function startGate(ctx, caseId) {
     const c = getCase(caseId); ctx.scope(c.branch_id, c.entity_id);
     if (c.client_type !== 'Scheme' || c.intake_status === 'Active') return { ok: true };
     const sc = D.one('SELECT * FROM scheme_clearances WHERE case_id=?', caseId); if (sc && sc.status === 'Cleared') return { ok: true };
-    const a = arrearsOf(c, ctx.now);
+    const SL = require('./schemelink'), a = SL.external() ? SL.gateFacts(c) : arrearsOf(c, ctx.now);
     const row = { contract_no: a.contract, status: a.owing ? 'On hold' : 'Clear', arrears_months: a.months, sheet_arrears: a.sheet, held_at: a.owing ? (sc && sc.held_at) || ctx.now : null };
     if (sc) D.update('scheme_clearances', caseId, row, 'case_id'); else D.insert('scheme_clearances', Object.assign({ case_id: caseId }, row));
     if (!a.owing) return { ok: true };
-    const msg = 'Scheme contributions are outstanding' + (a.months ? ' (' + a.months + ' month' + (a.months === 1 ? '' : 's') + ')' : a.sheet ? ' (' + a.sheet + ')' : '') + ': Sales must record the arrears settlement with its payment reference before the funeral process starts.';
+    const msg = a.msg || 'Scheme contributions are outstanding' + (a.months ? ' (' + a.months + ' month' + (a.months === 1 ? '' : 's') + ')' : a.sheet ? ' (' + a.sheet + ')' : '') + ': Sales must record the arrears settlement with its payment reference before the funeral process starts.';
     if (!sc || sc.status !== 'On hold') { D.audit(ctx, 'Scheme clearance', caseId, 'Case put on hold — scheme arrears', null, { months: a.months, sheet: a.sheet }); notifySales(c, 'Scheme arrears — case on hold ' + caseId, msg, 'schhold:' + caseId); }
     return { ok: false, msg };
   });

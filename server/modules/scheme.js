@@ -238,7 +238,10 @@ function seedDemo(D2, now) {
 }
 
 /* ---------- API ---------- */
-function routes(r, deps) {
+// When the scheme is administered in the separate system (default), only Repatriation, Tombscare and the plan contents stay here.
+const KEEP_WHEN_EXTERNAL = /^\/api\/scheme\/(repatriations|tombscare|files|plans|options)(\/|$)/;
+function routes(r0, deps) {
+  const r = (m, p, ...a) => { if (require('./schemelink').external() && !KEEP_WHEN_EXTERNAL.test(p)) return; r0(m, p, ...a); };
   const { P, N, sse, caseOut, guardPeriod } = deps;
   const getCase = id => { const c = D.one('SELECT * FROM cases WHERE id=?', String(id || '')); if (!c) throw new AppError(404, 'NOT_FOUND', 'Funeral case not found'); return c; };
   const audit = (ctx, ent, ref, action, before, after, reason) => D.audit(ctx, ent, ref, action, before, after, reason);

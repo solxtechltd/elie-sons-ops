@@ -6,6 +6,7 @@
    cold room and the payment clearance before the release, funeral run dispatch gate, warn mode, body tags, QC photo references,
    intercompany recharges (idempotent) and the operational and financial close.
    Runs the server on a fresh sample database. Usage: node --no-warnings tests/regression_billing.js */
+process.env.SCHEME_SYSTEM = 'internal'; // these checks cover the former in-app scheme (dormant unless SCHEME_SYSTEM=internal); regression_schemelink covers the separate system
 process.env.LOGIN_RATE_LIMIT = '1000';
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'fleet-bill-'));

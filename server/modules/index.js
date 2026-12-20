@@ -3,7 +3,10 @@
    Each module exports any of: schema (SQL), migrate(add), ensure(D) — idempotent reference data run at every start
    (so an existing live database gets it too), seedDemo(D, now) — sample data for a fresh non-production database,
    routes(r, deps) — API routes. */
-const NAMES = ['core', 'store', 'fiche', 'billing', 'scheme', 'boards'];
+// The funeral scheme is administered in a separate system (Hamdaan, 20 Dec 2026): schemelink hands Scheme cases over to it.
+// SCHEME_SYSTEM=internal brings back the former in-app scheme module instead.
+// The scheme module stays loaded for Repatriation, Tombscare and the plan contents; in external mode it offers only those (scheme.js).
+const NAMES = ['core', 'store', 'fiche', 'billing', 'scheme', 'schemelink', 'boards'];
 const fs = require('fs'), path = require('path');
 const MODS = NAMES.map(n => fs.existsSync(path.join(__dirname, n + '.js')) ? require('./' + n) : {});
 module.exports = {

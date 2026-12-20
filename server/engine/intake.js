@@ -25,7 +25,7 @@ const getCase = id => { const c = D.one('SELECT * FROM cases WHERE id=?', id); i
 /* The telephonist's call sheet ("Attendance by telephonist" form), kept field by field and editable afterwards with a reason. */
 const SHEET_OPTIONS = { shift: ['Day', 'Night'], relationship: ['Spouse', 'Parent', 'Child', 'Extended family', 'Own'], cause: ['Natural', 'Illness', 'Epidemics', 'Unnatural'], place_kind: ['Residence', 'Hospital', 'Clinic', 'Home of rest'], doctor_kind: ['Family doctor', 'Elie & Sons doctor', 'None arranged yet'], scheme_payment_mode: ['Standing order', 'Cash'],
   call_source: ['Platform', 'myT (after hours)', 'Direct call'], death_place: ['Mauritius', 'Outside Mauritius'] };
-const SHEET_TEXT = { telephonist: 120, coordinator: 120, coordinator_at: 5, maiden_name: 120, nic: 14, deceased_address: 300, contact_name: 120, tel1: 20, tel2: 20, contact_address: 300, place_detail: 200, doctor_name: 120, fs_number: 40, scheme_entry: 10, scheme_plan: 80, scheme_effective: 10, scheme_arrears: 20, scheme_next_payment: 10, scheme_comment: 500,
+const SHEET_TEXT = { telephonist: 120, coordinator: 120, coordinator_at: 5, maiden_name: 120, nic: 14, deceased_address: 300, contact_name: 120, tel1: 20, tel2: 20, contact_address: 300, place_detail: 200, doctor_name: 120, fs_number: 40, scheme_holder: 120, scheme_entry: 10, scheme_plan: 80, scheme_effective: 10, scheme_arrears: 20, scheme_next_payment: 10, scheme_comment: 500,
   death_country: 80, repatriation_detail: 300, tel_more: 120, scheme_member: 120 };
 /* The Platform answers 08:30–16:30; outside those hours myT takes the call and forwards it to the coordinator. */
 const PLATFORM_HOURS = ['08:30', '16:30'];
@@ -87,9 +87,10 @@ function createCall(ctx, b) {
       loc_deceased: place, funeral_home: null, ceremony: null, cemetery: null, funeral_at: null, instructions: b.notes ? String(b.notes).slice(0, 2000) : null, status: 'Registered', template_id: null, budget: null, created_by: ctx.user.username,
       client_type: type, intake_status: 'New', caller_name: cols.caller_name, caller_phone: cols.caller_phone, caller_relation: cols.caller_relation, death_address: b.address ? String(b.address).slice(0, 300) : cols.death_address, call_sheet: JSON.stringify(sheet) });
     D.audit(ctx, 'Funeral case', id, 'Call registered (platform)', null, { client_type: type, place, branch: branch.id });
-    N.notify({ role: 'Sales Officer', title: 'New case from the platform — ' + id, body: (type ? TYPE_LABEL[type] + ' · ' : 'To sort · ') + (loc(place) ? loc(place).name : (b.address || 'place to confirm')) + ' · contact ' + sheet.contact_name + (sheet.fs_number && !cols.contract_no ? ' · FS number ' + sheet.fs_number + ' not found in the contract system' : ''), prio: 'High', link: 'case:' + id, dedupe: 'newcall:' + id });
+    N.notify({ role: 'Sales Officer', title: 'New case from the platform — ' + id, body: (type ? TYPE_LABEL[type] + ' · ' : 'To sort · ') + (loc(place) ? loc(place).name : (b.address || 'place to confirm')) + ' · contact ' + sheet.contact_name + (sheet.fs_number && !cols.contract_no && !require('../modules/schemelink').external() ? ' · FS number ' + sheet.fs_number + ' not found in the contract system' : ''), prio: 'High', link: 'case:' + id, dedupe: 'newcall:' + id });
     // the heads of Operations, Fleet and Sales, and the Quality Controllers, are alerted at the same time, without waiting for the SFR (Store Manager: to add with the store module)
     ['Operations Manager', 'Fleet Manager', 'QC Officer', 'Funeral Coordinator'].forEach(role => N.notify({ role, title: 'New funeral case — ' + id, body: 'Call ' + when(sheet.call_at) + ' via ' + sheet.call_source + ' · ' + (loc(place) ? loc(place).name : sheet.death_place === 'Outside Mauritius' ? 'outside Mauritius (repatriation)' : 'place to confirm'), link: 'case:' + id, dedupe: 'newcase:' + id + ':' + role }));
+    if (type === 'Scheme') require('../modules/schemelink').handoff(ctx, id); // the scheme system takes over the scheme side
     sse.change('case', id); return { id };
   });
 }
@@ -135,7 +136,7 @@ function searchScheme(q) {
   const like = '%' + t.replace(/[%_]/g, '') + '%', nic = t.toUpperCase().replace(/\s/g, '');
   return D.all('SELECT * FROM contracts WHERE no LIKE ? OR holder LIKE ? OR nic=? OR members LIKE ? OR beneficiaries LIKE ? ORDER BY no LIMIT 10', like, like, nic, like, like).map(schemeOut);
 }
-function options() { return Object.assign({}, SHEET_OPTIONS, { platform_hours: PLATFORM_HOURS, plans: D.all('SELECT DISTINCT scheme FROM contracts WHERE scheme IS NOT NULL ORDER BY scheme').map(x => x.scheme), coordinators: D.all("SELECT u.username, e.name FROM users u LEFT JOIN employees e ON e.id=u.employee_id WHERE u.active=1 AND u.role IN ('Sales Officer','Funeral Coordinator','Operations Manager','Planning Officer') ORDER BY u.username").map(x => x.name || x.username) }); }
+function options() { const SL = require('../modules/schemelink'); return Object.assign({}, SHEET_OPTIONS, { scheme_system: SL.external() ? { external: true, name: (Object.assign({ name: 'Scheme system' }, D.setting('scheme_system', {}) || {})).name } : { external: false }, platform_hours: PLATFORM_HOURS, plans: D.all('SELECT DISTINCT scheme FROM contracts WHERE scheme IS NOT NULL ORDER BY scheme').map(x => x.scheme), coordinators: D.all("SELECT u.username, e.name FROM users u LEFT JOIN employees e ON e.id=u.employee_id WHERE u.active=1 AND u.role IN ('Sales Officer','Funeral Coordinator','Operations Manager','Planning Officer') ORDER BY u.username").map(x => x.name || x.username) }); }
 /* ---------- 2. Sales Operation sorts the case and assigns the SFR ---------- */
 function sortCase(ctx, caseId, b) {
   return D.tx(() => {
@@ -150,6 +151,7 @@ function sortCase(ctx, caseId, b) {
     D.update('cases', caseId, ch);
     D.audit(ctx, 'Funeral case', caseId, 'Sorted by Sales Operation', { client_type: c.client_type, sfr: c.sfr_id }, { client_type: type, sfr: ch.sfr_id || c.sfr_id }, b.note);
     if (ch.sfr_id && ch.sfr_id !== c.sfr_id) notifyEmp(ch.sfr_id, 'New case assigned — ' + caseId, TYPE_LABEL[type] + ' · ' + ((loc(c.loc_deceased) || {}).name || c.death_address || 'place to confirm'), 'case:' + caseId);
+    if (type === 'Scheme') require('../modules/schemelink').handoff(ctx, caseId);
     if (!(ch.sfr_id || c.sfr_id)) N.notify({ role: 'Funeral Coordinator', title: 'SFR to assign — ' + caseId, body: TYPE_LABEL[type] + ' · ' + ((loc(c.loc_deceased) || {}).name || c.death_address || 'place to confirm'), prio: 'High', link: 'case:' + caseId, dedupe: 'sfr:' + caseId });
     sse.change('case', caseId); return { ok: true };
   });
@@ -335,7 +337,7 @@ function summary(caseId) {
   });
   return { client_type: c.client_type, client_label: TYPE_LABEL[c.client_type] || 'To sort', intake_status: c.intake_status, caller: { name: c.caller_name, phone: c.caller_phone, relation: c.caller_relation }, address: c.death_address,
     sfr: c.sfr_id ? { id: c.sfr_id, name: empName(c.sfr_id) } : null, sales_by: c.sales_by ? (D.one('SELECT username FROM users WHERE id=?', c.sales_by) || {}).username : null, activated_at: c.activated_at, activated_by: c.activated_by,
-    transfers, visits: D.all('SELECT v.*, e.name FROM sfr_visits v JOIN employees e ON e.id=v.emp_id WHERE v.case_id=? ORDER BY time_in', caseId), sheet: D.J(c.call_sheet, null), pinned: !!loc(c.loc_deceased), place_name: (loc(c.loc_deceased) || {}).name || null, link_open: !!(c.loc_token && c.loc_token_exp > Date.now()), deceased: c.deceased, dod: c.dod, loc_deceased: c.loc_deceased, fs_unverified: (() => { const sh = D.J(c.call_sheet, {}); return !!(sh.fs_number && !D.one('SELECT no FROM contracts WHERE no=?', sh.fs_number)); })() };
+    transfers, visits: D.all('SELECT v.*, e.name FROM sfr_visits v JOIN employees e ON e.id=v.emp_id WHERE v.case_id=? ORDER BY time_in', caseId), sheet: D.J(c.call_sheet, null), pinned: !!loc(c.loc_deceased), place_name: (loc(c.loc_deceased) || {}).name || null, link_open: !!(c.loc_token && c.loc_token_exp > Date.now()), deceased: c.deceased, dod: c.dod, loc_deceased: c.loc_deceased, fs_unverified: (() => { const sh = D.J(c.call_sheet, {}); return !require('../modules/schemelink').external() && !!(sh.fs_number && !D.one('SELECT no FROM contracts WHERE no=?', sh.fs_number)); })() };
 }
 /** Sales Operation lists (one per client type, plus the cases still to sort). */
 function salesQueue(ctx, q) {

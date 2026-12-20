@@ -353,7 +353,7 @@ const flagsOf = id => DB().J(DB().one('SELECT flags FROM runs WHERE id=?', id).f
     const c1 = DB().one('SELECT * FROM cases WHERE id=?', r.id), hist = DB().one("SELECT * FROM audit_log WHERE ref=? AND action='Call sheet amended'", r.id);
     log.push('changed ' + a.changed.join('+'), 'phone now ' + c1.caller_phone, 'history ' + !!(hist && hist.reason === 'Family gave a new number'), 'SFR told ' + (notes('Case details changed — ' + r.id).length > 0), 'contract kept ' + c1.contract_no);
     const fleetView = await (await E('fleet'))('GET', '/api/cases/' + r.id + '/intake'); log.push('fleet sees cause ' + fleetView.sheet.cause + ' tel ' + fleetView.sheet.tel1);
-    const want = 'bad NIC NIC|bad phone PHONE|no contact CONTACT_REQUIRED|FS look-up true Family Plan Gold|scheme client Scheme contract CT-88231|contact Mrs V73 · 5782 3844 · 698 6098|unknown FS accepted true flagged true|amend without reason REQUIRED|changed tel 1+address of contact|phone now 5999 0000|history true|SFR told true|contract kept CT-88231|fleet sees cause (restricted) tel (restricted)';
+    const want = 'bad NIC NIC|bad phone PHONE|no contact CONTACT_REQUIRED|FS look-up true Family Plan Gold|scheme client Scheme contract CT-88231|contact Mrs V73 · 5782 3844 · 698 6098|unknown FS accepted true flagged ' + (process.env.SCHEME_SYSTEM === 'internal') + '|amend without reason REQUIRED|changed tel 1+address of contact|phone now 5999 0000|history true|SFR told true|contract kept CT-88231|fleet sees cause (restricted) tel (restricted)';
     return { pass: log.join('|') === want, actual: log.join('; ') };
   });
 

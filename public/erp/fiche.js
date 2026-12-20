@@ -37,10 +37,11 @@
     if (arg === 'new') return newFiche(v);
     if (arg === 'prices') return priceList(v);
     if (arg === 'facilities') return facilitiesPage(v);
+    if (arg === 'scheme-system' && window.schemeLinkSettings) return window.schemeLinkSettings(v);
     if (arg) return openFiche(v, arg);
     const q = S.ficheQ || '', list = await api('GET', '/api/fiches' + (q ? '?status=' + enc(q) : ''));
     v.innerHTML = `<div class="fi-head"><h2>${E(T('Fiche technique'))}</h2><span class="sp"></span>
-      ${can('settings.admin') ? `<a class="btn" href="${base}/prices">${E(T('Price list'))}</a><a class="btn" href="${base}/facilities">${E(T('Chapels and facilities'))}</a>` : ''}
+      ${can('settings.admin') ? `<a class="btn" href="${base}/prices">${E(T('Price list'))}</a><a class="btn" href="${base}/facilities">${E(T('Chapels and facilities'))}</a>${!((S.me && (S.me.nav || (S.me.user && S.me.user.nav))) || []).includes('scheme') ? `<a class="btn" href="${base}/scheme-system">${E(T('Scheme system link'))}</a>` : ''}` : ''}
       ${can('fiche.write') && !ro() ? `<a class="btn pri" href="${base}/new">+ ${E(T('New fiche'))}</a>` : ''}</div>
       <div class="fc-seg fi-filter">${[['', 'All'], ['Draft', 'Draft'], ['Completed', 'Completed']].map(([k, l]) => `<button type="button" data-act="ficheFilter" data-s="${k}" class="${q === k ? 'on' : ''}">${E(T(l))}</button>`).join('')}</div>
       ${tbl([['Funeral code', x => `<b>${E(x.case_id)}</b>`], ['Name of deceased', x => E(x.deceased)], ['Client', x => E(T(x.client_type || '—'))], ['Services', x => E(x.services), 'r'], ['Total', x => money(x.total), 'r'], ['Amount due', x => money(x.balance), 'r'],
