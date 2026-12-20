@@ -26,6 +26,7 @@ function start(opts) {
   }
   // demo databases created before the QC Officer role existed get its sample account (never in production)
   if (ENV !== 'production' && D.one("SELECT v FROM meta WHERE k='seeded'") && !D.one("SELECT id FROM users WHERE username='qc'")) D.insert('users', { id: 'U-qc', username: 'qc', pass_hash: A.hashPassword(require('./seed').PW), role: 'QC Officer', employee_id: null, entity_scope: '*', branch_scope: '*', active: 1, failed: 0, locked_until: 0, must_change: 0, created: Date.now() });
+  adminPasswordFromEnv();
   if (!process.env.APP_ENV && !opts.quiet) console.warn('[warning] APP_ENV is not set: running in DEVELOPMENT mode with demo data and demo accounts sharing one published password. Set APP_ENV=production for real use.');
   const { routes } = require('./api');
   const log = fs.createWriteStream(path.join(D.dataDir, 'access.log'), { flags: 'a' });
@@ -65,6 +66,20 @@ function start(opts) {
   if (opts.scheduler !== false) require('./services/scheduler').start(60000);
   return server;
 }
+/* ADMIN_PASSWORD_RESET: the server owner sets the administrator's password through a server variable (never in chat, code or logs).
+   It is applied once per value at start-up; remove the variable afterwards. Two-step sign-in is unchanged. */
+function adminPasswordFromEnv() {
+  const pw = process.env.ADMIN_PASSWORD_RESET; if (!pw) return;
+  const hash = crypto.createHash('sha256').update('admin-reset|' + pw).digest('hex');
+  if (D.setting('admin_password_reset_hash', null) === hash) return;
+  try { A.passwordPolicy(pw); } catch (e) { console.error('[setup] ADMIN_PASSWORD_RESET not applied: ' + e.message); return; }
+  const u = D.one("SELECT id FROM users WHERE username='admin'"); if (!u) { console.error('[setup] ADMIN_PASSWORD_RESET not applied: no admin account'); return; }
+  D.run('UPDATE users SET pass_hash=?, must_change=0, failed=0, locked_until=0, active=1 WHERE id=?', A.hashPassword(pw), u.id);
+  D.run('DELETE FROM login_failures WHERE user_id=?', u.id); D.run('UPDATE sessions SET revoked=1 WHERE user_id=?', u.id);
+  D.setSetting('admin_password_reset_hash', hash);
+  D.audit({ user: { id: 'system', username: 'server variable', role: 'system' } }, 'Security', 'admin', 'Password set from the server variable ADMIN_PASSWORD_RESET', null, null);
+  console.log('[setup] Administrator password set from ADMIN_PASSWORD_RESET. Remove the variable now.');
+}
 /* Client address. Behind TRUST_PROXY=N proxies, take the N-th address from the RIGHT of X-Forwarded-For: those are written by our own
    proxies, while the left-most entry is whatever the caller chose to send (which let anyone dodge the sign-in rate limit). */
 function clientIp(req) {
@@ -91,5 +106,5 @@ function serveStatic(p, res, done) {
   if (/\/m\/sw\.js$/.test(f)) extra['Service-Worker-Allowed'] = '/m/';
   done(200, fs.readFileSync(f), TYPES[ext] || 'application/octet-stream', extra);
 }
-module.exports = { start };
+module.exports = { start, adminPasswordFromEnv };
 if (require.main === module) start();

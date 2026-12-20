@@ -61,6 +61,21 @@ async function test(ref, name, fn) {
     return { pass: log.join('|') === want, actual: log.join('; ') };
   });
 
+  await test('PR-04', 'ADMIN_PASSWORD_RESET sets the administrator password once; a weak one is refused; two-step sign-in still asked', async () => {
+    const log = [], strong = 'Reset-only-' + require('crypto').randomBytes(5).toString('hex') + '9';
+    process.env.ADMIN_PASSWORD_RESET = 'weak'; require('../server/server').adminPasswordFromEnv();
+    log.push('weak refused ' + await code(call('POST', '/api/auth/login', { username: 'admin', password: 'weak', kind: 'erp' })));
+    process.env.ADMIN_PASSWORD_RESET = strong; require('../server/server').adminPasswordFromEnv();
+    log.push('new password ' + await code(call('POST', '/api/auth/login', { username: 'admin', password: strong, kind: 'erp' })));
+    const secret = D.one("SELECT mfa_secret FROM users WHERE username='admin'").mfa_secret;
+    const r = await call('POST', '/api/auth/login', { username: 'admin', password: strong, otp: A.totp(secret, Date.now() + 30000), kind: 'erp' }); log.push('with code, must change ' + r.mustChange);
+    D.run("UPDATE users SET pass_hash='x' WHERE username='admin'"); require('../server/server').adminPasswordFromEnv();
+    log.push('applied once ' + (D.one("SELECT pass_hash FROM users WHERE username='admin'").pass_hash === 'x'));
+    delete process.env.ADMIN_PASSWORD_RESET;
+    const want = 'weak refused INVALID_CREDENTIALS|new password MFA_REQUIRED|with code, must change false|applied once true';
+    return { pass: log.join('|') === want, actual: log.join('; ') };
+  });
+
   const ok = results.filter(r => r.pass).length; console.log('\n' + ok + '/' + results.length + ' passed');
   srv.close(); fs.rmSync(DATA, { recursive: true, force: true }); process.exit(ok === results.length ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

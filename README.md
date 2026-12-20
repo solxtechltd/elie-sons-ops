@@ -106,6 +106,7 @@ Please record defects in the "Defect ref / Corrective action / Retest" columns o
 ## 7a. Running in production mode
 
 - Set `APP_ENV=production` and point `DATA_DIR` at a new, empty folder. The first start creates a database with the reference data and one active account, `admin`. Its first password is `INITIAL_ADMIN_PASSWORD` if that variable is set; otherwise a random one is printed once in the start-up log.
+- To set or reset the administrator's password without reading logs, set the server variable `ADMIN_PASSWORD_RESET` (10+ characters with upper and lower case and a digit). It is applied once at the next start; remove the variable afterwards.
 - At the first sign-in, privileged accounts set up two-step sign-in themselves: the screen shows a key to add to an authenticator app, and the first 6-digit code confirms it. A new password is then required.
 - The price list is confidential and is never kept in the code. Put it in the server variable `PRICE_LIST_CSV_B64` (base64 of a CSV with `item_id,price` lines); it is imported once for each new version of its content, and later changes made in Settings → Price list are kept.
 - Production starts without sample cases and sample scheme contracts. Sample staff, vehicles and places from the reference data must be replaced with the real ones.
