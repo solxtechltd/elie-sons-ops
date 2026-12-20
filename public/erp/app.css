@@ -103,3 +103,36 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 .chl{list-style:none;margin:2px 0 0;padding:0}.chl li{margin:1px 0}.chl li.no{color:var(--bad,#b0261c);font-weight:600}
 .inv{border-color:var(--bad,#b0261c)!important;outline-color:var(--bad,#b0261c)}.fe{color:var(--bad,#b0261c);font-size:13px;margin-top:2px}
+/* First call (laid out as in ERP 001): steps, choice cards, segmented buttons, tiles */
+.fc{display:flex;flex-direction:column;gap:14px}
+.fc-head{align-items:center;flex-wrap:wrap;gap:10px}
+.fc-pills{display:flex;gap:8px;flex-wrap:wrap}
+.fc-pill{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:600}
+.fc-pill small{color:var(--muted);font-weight:600}.fc-pill select{border:0;background:transparent;font-weight:600;padding:0}
+.fc-steps{list-style:none;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap}
+.fc-steps li{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--muted);font-weight:600;font-size:13px}
+.fc-steps .dot{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--panel);font-size:12px}
+.fc-steps li.on{border-color:var(--navy);color:var(--navy)}.fc-steps li.on .dot{background:var(--navy);color:#fff}
+.fc-steps li.done .dot{background:var(--okb);color:var(--ok)}.fc-steps li.skip{opacity:.45}
+.fc-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.fc-card h3{margin:0}.fc-card h4{margin:6px 0;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.fc-choice{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.fc-opt{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:18px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;text-align:left}
+.fc-opt:hover{border-color:var(--navy);background:var(--panel)}.fc-opt b{font-size:18px;color:var(--navy)}.fc-opt span{color:var(--muted)}
+.fc-q{display:flex;flex-direction:column;gap:8px}.fc-ql{font-weight:700}.fc-ql.sub{font-weight:600;font-size:14px}
+.fc-seg{display:flex;flex-wrap:wrap;gap:6px}
+.fc-seg button{min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-weight:600}
+.fc-seg button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.fc-results{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.fc-results button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border:0;border-bottom:1px solid var(--line);background:#fff;cursor:pointer;text-align:left}
+.fc-results button:last-child{border-bottom:0}.fc-results button:hover{background:var(--panel)}.fc-results span{color:var(--muted);font-size:13px}
+.fc-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-radius:10px;background:var(--okb);color:var(--ok)}
+.fc-banner.warn{background:var(--warnb);color:var(--warn)}.fc-banner div{display:flex;flex-direction:column}.fc-banner span{font-size:13px}
+.fc-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.fc-tile{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}.fc-tile.bad{border-color:var(--warn);background:var(--warnb)}
+.fc-tile .k{font-size:12px;color:var(--muted);font-weight:600}.fc-tile .v{font-weight:700}.fc-tile .d{font-size:12px;color:var(--muted)}
+.fc-members{display:flex;flex-direction:column;gap:6px}
+.fc-mem{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.fc-mem.on{border-color:var(--navy);background:var(--panel)}
+.fc-act{justify-content:space-between}
+.fc-okdot{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--okb);color:var(--ok);font-weight:700}
+.fc-sum{display:flex;flex-direction:column;gap:6px}

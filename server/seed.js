@@ -96,7 +96,12 @@ function master(env) {
   [['jeanmarc', 'E01', 'Team Leader'], ['ravi', 'E02', 'Driver'], ['kevin', 'E04', 'Driver'], ['fabrice', 'E05', 'Funeral Assistant'], ['nadeem', 'E06', 'Driver'], ['vikash', 'E08', 'Funeral Assistant'], ['yannick', 'E10', 'Driver'], ['anil', 'E11', 'Driver'], ['chris', 'E12', 'Funeral Assistant']].concat([['sfr', 'E13', 'SFR'], ['sfr2', 'E14', 'SFR']]).forEach(x => U(x[0], x[2], x[1]));
   // office and field accounts of the same person stay linked to the employee record, so maker-checker controls recognise them
   // contracts (mirror of the funeral contract system for integration testing)
-  [['CT-88231', 'Rivière family', 'Family Plan Gold', 'Active', ['Gisèle Rivière (synthetic)']], ['CT-80455', 'Moutou family', 'Individual Plan', 'Active', ['Henri Moutou (synthetic)']], ['CT-81920', 'Desvaux family', 'Family Plan', 'Active', ['Paul Desvaux (synthetic)', 'Marie Desvaux (synthetic)']]].forEach(c => D.insert('contracts', { no: c[0], holder: c[1], scheme: c[2], status: c[3], beneficiaries: JSON.stringify(c[4]) }));
+  // NIC numbers, dates and names are synthetic. paid_to = last month covered by contributions (YYYY-MM).
+  const ym = d => d.toISOString().slice(0, 7), mAgo = n => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - n); return d; };
+  [['CT-88231', 'Rivière family', 'Family Plan Gold', 'Active', [['Gisèle Rivière (synthetic)', 'R0304551200017', 'Principal'], ['Jean Rivière (synthetic)', 'R1107531200024', 'Spouse']], '2014-03-25', '2014-09-25', ym(mAgo(0)), 'Standing order'],
+   ['CT-80455', 'Moutou family', 'Individual Plan', 'Active', [['Henri Moutou (synthetic)', 'M2201481200031', 'Principal']], '2011-06-12', '2011-12-12', ym(mAgo(1)), 'Cash'],
+   ['CT-81920', 'Desvaux family', 'Family Plan', 'Active', [['Paul Desvaux (synthetic)', 'D0509601200045', 'Principal'], ['Marie Desvaux (synthetic)', 'D1712621200052', 'Spouse']], '2018-01-20', '2018-07-20', ym(mAgo(5)), 'Cash']
+  ].forEach(c => D.insert('contracts', { no: c[0], holder: c[1], scheme: c[2], status: c[3], beneficiaries: JSON.stringify(c[4].map(m => m[0])), members: JSON.stringify(c[4].map(m => ({ name: m[0], nic: m[1], rel: m[2] }))), nic: c[4][0][1], entry_date: c[5], effective_date: c[6], paid_to: c[7], last_paid: c[7] + '-25', payment_mode: c[8] }));
   // templates
   const T = (id, name, service, budget, def) => D.insert('templates', { id, name, service_type: service, budget, definition: JSON.stringify(def), active: 1 });
   const COLL = ['Collection vehicle', 'Hearse'];
