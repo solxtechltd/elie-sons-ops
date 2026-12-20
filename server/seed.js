@@ -255,12 +255,12 @@ function operationsNow(now) {
 }
 /* Sample calls: one still to sort, one quotation (potential client), one active case waiting for its transfer team. */
 function intakeDemo(now) {
-  const IN = require('./engine/intake'), pf = ctxFor('platform', now - 40 * MIN), sl = ctxFor('sales', now - 30 * MIN);
+  const IN = require('./engine/intake'), pf = ctxFor('platform', now - 40 * MIN), sl = ctxFor('sales', now - 30 * MIN), co = ctxFor('coordinator', now - 28 * MIN);
   IN.createCall(pf, { branch_id: 'B1', caller_name: 'Jacques Ah-Sue (synthetic)', caller_phone: '+230 5 711 0001', caller_relation: 'Son', deceased: 'Marcel Ah-Sue (synthetic)', dod: ymd(now), loc_deceased: 'H-SSR', notes: 'Family asks for a call back about the scheme.' });
   const q = IN.createCall(pf, { branch_id: 'B1', caller_name: 'Priya Gopaul (synthetic)', caller_phone: '+230 5 711 0002', caller_relation: 'Daughter', deceased: 'Devanand Gopaul (synthetic)', not_yet_deceased: true, client_type: 'Quotation', loc_deceased: 'CL-FLO', notes: 'Wants a quotation for a cremation.' });
-  IN.sortCase(sl, q.id, { client_type: 'Quotation', sfr_id: 'E13' });
+  IN.sortCase(sl, q.id, { client_type: 'Quotation' }); IN.assignSfr(co, q.id, { sfr_id: 'E13' });
   const a = IN.createCall(Object.assign(pf, { now: now - 25 * MIN }), { branch_id: 'B1', caller_name: 'Nadia Ramsamy (synthetic)', caller_phone: '+230 5 711 0003', caller_relation: 'Wife', deceased: 'Vijay Ramsamy (synthetic)', dod: ymd(now), loc_deceased: 'RES-VAC' });
-  IN.sortCase(Object.assign(sl, { now: now - 20 * MIN }), a.id, { client_type: 'Invoice', sfr_id: 'E13' });
+  IN.sortCase(Object.assign(sl, { now: now - 20 * MIN }), a.id, { client_type: 'Invoice' }); IN.assignSfr(Object.assign(co, { now: now - 18 * MIN }), a.id, { sfr_id: 'E13' });
   IN.activate(Object.assign(sl, { now: now - 15 * MIN }), a.id, { service_type: 'Burial', funeral_home: 'FH-RH' });
   IN.requestTransfer(Object.assign(sl, { now: now - 10 * MIN }), a.id, { wanted_at: localIso(now + 60 * MIN), note: 'Family waiting at home' });
 }
@@ -272,7 +272,7 @@ function seed(o) {
   D.tx(() => master(env));
   PW = DEMO_PW;
   const MG = require('./engine/manage'); MG.seeding = true;
-  try { if (env !== 'production') { const now = Date.now(); history(now); operationsNow(now); D.tx(() => require('./modules').seedDemo(D, now)); } else { D.run("UPDATE users SET active=0 WHERE username<>'admin'"); } } finally { MG.seeding = false; }
+  try { if (env !== 'production') { const now = Date.now(); history(now); operationsNow(now); D.tx(() => require('./modules').seedDemo(D, now)); } else { D.run("UPDATE users SET active=0 WHERE username<>'admin'"); D.run('DELETE FROM contracts'); /* sample scheme contracts must never be found at a real first call */ } } finally { MG.seeding = false; }
   D.run("INSERT INTO meta(k,v) VALUES('seeded',?)", new Date().toISOString());
   D.audit(null, 'System', 'seed', 'Reference data initialised (' + env + ')');
 }

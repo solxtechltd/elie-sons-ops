@@ -2,7 +2,7 @@
 'use strict';
 /* First call (ERP 001 layout) — server side of the new first-call screen: scheme search by NIC or name, arrears in months,
    the new call-sheet fields (call source, death outside Mauritius, doctor arranged, other numbers, scheme member,
-   caller without a name), the parallel alerts to the heads of Operations, Fleet and QC, and restricted fields.
+   caller without a name), the parallel alerts to the heads of Operations, Fleet, QC and the coordinator, the coordinator assigning the SFR, and restricted fields.
    Runs the server on a fresh sample database. Usage: node --no-warnings tests/regression_first_call.js */
 process.env.LOGIN_RATE_LIMIT = '1000';
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -55,7 +55,7 @@ const base = () => ({ branch_id: 'B1', call_at: iso(Date.now() - 5 * 60e3), dece
     const roles = DB().all("SELECT DISTINCT role FROM notifications WHERE link=? AND created>=? AND role IS NOT NULL ORDER BY role", 'case:' + r.id, t0).map(x => x.role);
     log.push('alerted ' + roles.join(','));
     const noPersonal = DB().all('SELECT body FROM notifications WHERE link=?', 'case:' + r.id).every(n => !/Desvaux|Dr Test|5782/.test(n.body)); log.push('no personal details in alerts ' + noPersonal);
-    const want = 'type Scheme contract CT-81920|member Marie Desvaux (synthetic)|source Platform|other numbers 5700 0000, 5711 1111|alerted Fleet Manager,Operations Manager,QC Officer,Sales Officer|no personal details in alerts true';
+    const want = 'type Scheme contract CT-81920|member Marie Desvaux (synthetic)|source Platform|other numbers 5700 0000, 5711 1111|alerted Fleet Manager,Funeral Coordinator,Operations Manager,QC Officer,Sales Officer|no personal details in alerts true';
     return { pass: log.join('|') === want, actual: log.join('; ') };
   });
 
@@ -91,6 +91,20 @@ const base = () => ({ branch_id: 'B1', call_at: iso(Date.now() - 5 * 60e3), dece
     const fleet = await (await E('fleet'))('GET', '/api/cases/' + r.id + '/intake'); log.push('fleet sees member ' + fleet.sheet.scheme_member + ' numbers ' + fleet.sheet.tel_more);
     const o = await pf('GET', '/api/intake/options'); log.push('sources ' + o.call_source.join('/'), 'hours ' + o.platform_hours.join('-'), 'doctor ' + o.doctor_kind.includes('None arranged yet'));
     const want = 'fleet sees member (restricted) numbers (restricted)|sources Platform/myT (after hours)/Direct call|hours 08:30-16:30|doctor true';
+    return { pass: log.join('|') === want, actual: log.join('; ') };
+  });
+
+  await test('FC-06', 'The coordinator assigns the SFR; Sales sorts the case but cannot pick the SFR', async () => {
+    const pf = await E('platform'), sales = await E('sales'), co = await E('coordinator'), log = [];
+    const r = await pf('POST', '/api/intake', base());
+    log.push('sales picks SFR ' + await code(sales('POST', '/api/cases/' + r.id + '/sort', { client_type: 'Invoice', sfr_id: 'E13' })));
+    log.push('sales sorts ' + await code(sales('POST', '/api/cases/' + r.id + '/sort', { client_type: 'Invoice' })));
+    log.push('sales assigns ' + await code(sales('POST', '/api/cases/' + r.id + '/assign-sfr', { sfr_id: 'E13' })));
+    const n = DB().one("SELECT COUNT(*) n FROM notifications WHERE title=? AND user_id='U-coordinator'", 'SFR to assign — ' + r.id).n; log.push('coordinator alerted ' + (n > 0));
+    log.push('coordinator assigns ' + await code(co('POST', '/api/cases/' + r.id + '/assign-sfr', { sfr_id: 'E13' })));
+    const s = await co('GET', '/api/cases/' + r.id + '/intake'); log.push('sfr ' + (s.sfr && s.sfr.id) + ' ' + s.intake_status);
+    log.push('activate ' + await code(sales('POST', '/api/cases/' + r.id + '/activate', { service_type: 'Burial', funeral_home: 'FH-RH' })));
+    const want = 'sales picks SFR FORBIDDEN|sales sorts ok|sales assigns FORBIDDEN|coordinator alerted true|coordinator assigns ok|sfr E13 Assigned|activate ok';
     return { pass: log.join('|') === want, actual: log.join('; ') };
   });
 

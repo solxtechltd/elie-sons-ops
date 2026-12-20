@@ -24,7 +24,7 @@ const DB = () => require('../server/db');
     await adm('POST', '/api/settings/price-list/import', { csv: 'item_id,price\nc_loc_pine,40000\nchairs,25\nch_lys,12000\nbath,3500\nburial,0\ntr_pw,7000\nadm_pw,3500' });
     const call = await pf('POST', '/api/intake', { branch_id: 'B1', call_at: iso(Date.now() - 20 * 60e3), deceased: 'E2E deceased (synthetic)', dod: ymd(Date.now()), cause: 'Natural', death_place: 'Mauritius', place_kind: 'Hospital', loc_deceased: 'H-VIC', contact_name: 'Mrs E2E (synthetic)', tel1: '5782 3844', relationship: 'Spouse', client_type: 'Invoice' });
     const id = call.id; log.push('stage after call ' + await stage(id));
-    await sales('POST', '/api/cases/' + id + '/sort', { client_type: 'Invoice', sfr_id: 'E13' }); log.push('stage with SFR ' + await stage(id));
+    await sales('POST', '/api/cases/' + id + '/sort', { client_type: 'Invoice' }); await (await E('coordinator'))('POST', '/api/cases/' + id + '/assign-sfr', { sfr_id: 'E13' }); log.push('stage with SFR ' + await stage(id));
     await sales('POST', '/api/cases/' + id + '/activate', { service_type: 'Burial', funeral_home: 'FH-RH' });
     await sales('POST', '/api/fiches', { case_id: id }); log.push('stage with fiche ' + await stage(id));
     const day2 = ymd(Date.now() + 2 * 864e5);

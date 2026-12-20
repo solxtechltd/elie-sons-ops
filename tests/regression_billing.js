@@ -105,7 +105,7 @@ let CL, A, B;
   await test('BL-04', 'Scheme arrears: the case is put on hold and cannot be activated until Sales records the settlement; a scheme case without arrears starts', async () => {
     const pf = await E('platform'), log = [];
     const s1 = (await pf('POST', '/api/intake', Object.assign(base('S1'), { fs_number: 'CT-81920', scheme_arrears: '4 month(s)', scheme_member: 'Marie Desvaux (synthetic)' }))).id;
-    await sales('POST', '/api/cases/' + s1 + '/sort', { client_type: 'Scheme', sfr_id: 'E13' });
+    await sales('POST', '/api/cases/' + s1 + '/sort', { client_type: 'Scheme' }); await (await E('coordinator'))('POST', '/api/cases/' + s1 + '/assign-sfr', { sfr_id: 'E13' });
     log.push('activate ' + await code(sales('POST', '/api/cases/' + s1 + '/activate', { service_type: 'Burial', funeral_home: 'FH-RH' })));
     const hold = DB().one('SELECT * FROM scheme_clearances WHERE case_id=?', s1); log.push('hold ' + hold.status + ' months ' + (hold.arrears_months > 0) + ' intake ' + DB().one('SELECT intake_status FROM cases WHERE id=?', s1).intake_status);
     const board = await sales('GET', '/api/clearance'); log.push('board ' + (board.cases.find(x => x.id === s1) || {}).state);
@@ -113,7 +113,7 @@ let CL, A, B;
     const ok = await sales('POST', '/api/cases/' + s1 + '/scheme-clearance', { amount: 1200, payment_ref: 'RCPT-BL-0001 (synthetic)' }); log.push('settled ' + ok.status + ' ' + ok.payment_ref.slice(0, 12));
     log.push('activate after settlement ' + await code(sales('POST', '/api/cases/' + s1 + '/activate', { service_type: 'Burial', funeral_home: 'FH-RH' })));
     const s2 = (await pf('POST', '/api/intake', Object.assign(base('S2'), { fs_number: 'CT-88231', scheme_arrears: 'None' }))).id;
-    await sales('POST', '/api/cases/' + s2 + '/sort', { client_type: 'Scheme', sfr_id: 'E13' });
+    await sales('POST', '/api/cases/' + s2 + '/sort', { client_type: 'Scheme' }); await (await E('coordinator'))('POST', '/api/cases/' + s2 + '/assign-sfr', { sfr_id: 'E13' });
     log.push('no arrears ' + await code(sales('POST', '/api/cases/' + s2 + '/activate', { service_type: 'Burial', funeral_home: 'FH-RH' })) + ' ' + DB().one('SELECT status FROM scheme_clearances WHERE case_id=?', s2).status);
     const want = 'activate SCHEME_ARREARS|hold On hold months true intake Assigned|board On hold|no reference REQUIRED|qc FORBIDDEN|settled Cleared RCPT-BL-0001|activate after settlement ok|no arrears ok Clear';
     return { pass: log.join('|') === want, actual: log.join('; ') };

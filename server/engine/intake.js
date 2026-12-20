@@ -11,6 +11,7 @@
 const D = require('../db');
 const N = require('../services/notify');
 const sse = require('../services/sse');
+const { P } = require('../auth');
 const { AppError, rid, str, num, parseTime, localIso, MIN, HR, DAY } = require('../util');
 
 const CLIENT_TYPES = ['Scheme', 'Invoice', 'Quotation', 'Not yet deceased', 'Repatriation'];
@@ -88,7 +89,7 @@ function createCall(ctx, b) {
     D.audit(ctx, 'Funeral case', id, 'Call registered (platform)', null, { client_type: type, place, branch: branch.id });
     N.notify({ role: 'Sales Officer', title: 'New case from the platform — ' + id, body: (type ? TYPE_LABEL[type] + ' · ' : 'To sort · ') + (loc(place) ? loc(place).name : (b.address || 'place to confirm')) + ' · contact ' + sheet.contact_name + (sheet.fs_number && !cols.contract_no ? ' · FS number ' + sheet.fs_number + ' not found in the contract system' : ''), prio: 'High', link: 'case:' + id, dedupe: 'newcall:' + id });
     // the heads of Operations, Fleet and Sales, and the Quality Controllers, are alerted at the same time, without waiting for the SFR (Store Manager: to add with the store module)
-    ['Operations Manager', 'Fleet Manager', 'QC Officer'].forEach(role => N.notify({ role, title: 'New funeral case — ' + id, body: 'Call ' + when(sheet.call_at) + ' via ' + sheet.call_source + ' · ' + (loc(place) ? loc(place).name : sheet.death_place === 'Outside Mauritius' ? 'outside Mauritius (repatriation)' : 'place to confirm'), link: 'case:' + id, dedupe: 'newcase:' + id + ':' + role }));
+    ['Operations Manager', 'Fleet Manager', 'QC Officer', 'Funeral Coordinator'].forEach(role => N.notify({ role, title: 'New funeral case — ' + id, body: 'Call ' + when(sheet.call_at) + ' via ' + sheet.call_source + ' · ' + (loc(place) ? loc(place).name : sheet.death_place === 'Outside Mauritius' ? 'outside Mauritius (repatriation)' : 'place to confirm'), link: 'case:' + id, dedupe: 'newcase:' + id + ':' + role }));
     sse.change('case', id); return { id };
   });
 }
@@ -142,12 +143,30 @@ function sortCase(ctx, caseId, b) {
     if (['Closed', 'Cancelled'].includes(c.status)) throw new AppError(409, 'CASE_CLOSED', 'This case is ' + c.status.toLowerCase() + '.');
     const type = str(b.client_type, 'Client type'); if (!CLIENT_TYPES.includes(type)) throw new AppError(400, 'CLIENT_TYPE', 'Unknown client type');
     const ch = { client_type: type, sales_by: ctx.user.id };
-    if (b.sfr_id) { const e = D.one('SELECT * FROM employees WHERE id=? AND active=1', b.sfr_id); if (!e || !D.J(e.roles, []).includes('SFR')) throw new AppError(400, 'NOT_SFR', 'Choose an active funeral representative (SFR).'); ch.sfr_id = e.id; }
+    // the coordinator assigns the SFR (Hamdaan, 20 Dec 2026); Sales sorts the client type and contract only
+    if (b.sfr_id && b.sfr_id !== c.sfr_id) { ctx.need(P.SFR_ASSIGN, 'assign the funeral representative (SFR)'); ch.sfr_id = sfrOf(b.sfr_id).id; }
     if (b.contract_no !== undefined && b.contract_no !== (c.contract_no || '')) { if (b.contract_no && !D.one('SELECT no FROM contracts WHERE no=?', String(b.contract_no))) throw new AppError(400, 'CONTRACT_NOT_FOUND', 'Contract ' + b.contract_no + ' was not found in the contract system.'); ch.contract_no = b.contract_no || null; ch.contractual = b.contract_no ? 1 : 0; }
     if (c.intake_status === 'New' || !c.intake_status) ch.intake_status = 'Assigned';
     D.update('cases', caseId, ch);
     D.audit(ctx, 'Funeral case', caseId, 'Sorted by Sales Operation', { client_type: c.client_type, sfr: c.sfr_id }, { client_type: type, sfr: ch.sfr_id || c.sfr_id }, b.note);
     if (ch.sfr_id && ch.sfr_id !== c.sfr_id) notifyEmp(ch.sfr_id, 'New case assigned — ' + caseId, TYPE_LABEL[type] + ' · ' + ((loc(c.loc_deceased) || {}).name || c.death_address || 'place to confirm'), 'case:' + caseId);
+    if (!(ch.sfr_id || c.sfr_id)) N.notify({ role: 'Funeral Coordinator', title: 'SFR to assign — ' + caseId, body: TYPE_LABEL[type] + ' · ' + ((loc(c.loc_deceased) || {}).name || c.death_address || 'place to confirm'), prio: 'High', link: 'case:' + caseId, dedupe: 'sfr:' + caseId });
+    sse.change('case', caseId); return { ok: true };
+  });
+}
+function sfrOf(id) { const e = D.one('SELECT * FROM employees WHERE id=? AND active=1', id); if (!e || !D.J(e.roles, []).includes('SFR')) throw new AppError(400, 'NOT_SFR', 'Choose an active funeral representative (SFR).'); return e; }
+/** The funeral coordinator assigns (or changes) the SFR on a case. */
+function assignSfr(ctx, caseId, b) {
+  return D.tx(() => {
+    const c = getCase(caseId); ctx.scope(c.branch_id, c.entity_id);
+    if (['Closed', 'Cancelled'].includes(c.status)) throw new AppError(409, 'CASE_CLOSED', 'This case is ' + c.status.toLowerCase() + '.');
+    const e = sfrOf(str(b.sfr_id, 'Funeral representative (SFR)'));
+    if (e.id === c.sfr_id) return { ok: true };
+    const ch = { sfr_id: e.id }; if (c.intake_status === 'New' || !c.intake_status) ch.intake_status = 'Assigned';
+    D.update('cases', caseId, ch);
+    D.audit(ctx, 'Funeral case', caseId, 'SFR assigned by the coordinator', { sfr: c.sfr_id }, { sfr: e.id }, b.note);
+    notifyEmp(e.id, 'New case assigned — ' + caseId, (c.client_type ? TYPE_LABEL[c.client_type] + ' · ' : '') + ((loc(c.loc_deceased) || {}).name || c.death_address || 'place to confirm'), 'case:' + caseId);
+    if (c.sfr_id) notifyEmp(c.sfr_id, 'Case reassigned — ' + caseId, 'The coordinator gave this case to ' + e.name + '.', 'case:' + caseId);
     sse.change('case', caseId); return { ok: true };
   });
 }
@@ -337,4 +356,4 @@ function sfrCases(empId) {
     const sh = s.sheet || {}; return { id: c.id, deceased: c.deceased, client: s.client_label, intake_status: c.intake_status, contact: c.contact, caller: s.caller, tel2: sh.tel2 || null, contact_address: sh.contact_address || null, deceased_address: sh.deceased_address || null, doctor: [sh.doctor_kind, sh.doctor_name].filter(Boolean).join(' · ') || null, place: p ? { name: p.name, type: p.type, lat: p.lat, lng: p.lng, address: p.address } : null, address: c.death_address, morgue: (loc(c.funeral_home) || {}).name || null, transfers: s.transfers, visits: s.visits.filter(v => v.emp_id === empId) };
   });
 }
-module.exports = { setPlace, locationRequest, sharedLocation, updateCall, lookupScheme, searchScheme, monthsOutstanding, options, SHEET_OPTIONS, CLIENT_TYPES, ACTIVE_TYPES, TYPE_LABEL, coords, createCall, sortCase, activate, requestTransfer, candidates, allocate, cancelRequest, sfrVisit, summary, salesQueue, transferQueue, sfrCases };
+module.exports = { setPlace, locationRequest, sharedLocation, updateCall, lookupScheme, searchScheme, monthsOutstanding, options, SHEET_OPTIONS, CLIENT_TYPES, ACTIVE_TYPES, TYPE_LABEL, coords, createCall, sortCase, assignSfr, activate, requestTransfer, candidates, allocate, cancelRequest, sfrVisit, summary, salesQueue, transferQueue, sfrCases };

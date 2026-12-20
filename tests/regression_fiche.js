@@ -35,7 +35,7 @@ const call = (o) => Object.assign({ branch_id: 'B1', call_at: iso(Date.now() - 5
 async function newCase(o, open) {
   const pf = await E('platform'), sl = await E('sales');
   const r = await pf('POST', '/api/intake', call(o));
-  await sl('POST', '/api/cases/' + r.id + '/sort', { client_type: (o && o.client_type) || 'Invoice', sfr_id: 'E13' });
+  await sl('POST', '/api/cases/' + r.id + '/sort', { client_type: (o && o.client_type) || 'Invoice' }); await (await E('coordinator'))('POST', '/api/cases/' + r.id + '/assign-sfr', { sfr_id: 'E13' });
   if (open !== false) await sl('POST', '/api/fiches', { case_id: r.id });
   return r.id;
 }
@@ -69,7 +69,7 @@ const day = n => ymd(Date.now() + n * DAY);
     const r = await pf('POST', '/api/intake', call({ nic: 'A0101601234567', tel2: '5700 9999' }));
     log.push('no SFR ' + await code(sl('POST', '/api/fiches', { case_id: r.id })));
     const cand0 = (await sl('GET', '/api/fiches/candidates')).some(x => x.id === r.id);
-    await sl('POST', '/api/cases/' + r.id + '/sort', { client_type: 'Invoice', sfr_id: 'E13' });
+    await sl('POST', '/api/cases/' + r.id + '/sort', { client_type: 'Invoice' }); await (await E('coordinator'))('POST', '/api/cases/' + r.id + '/assign-sfr', { sfr_id: 'E13' });
     const cand1 = (await sl('GET', '/api/fiches/candidates')).some(x => x.id === r.id); log.push('candidate ' + cand0 + '→' + cand1);
     log.push('open ' + await code(sl('POST', '/api/fiches', { case_id: r.id })), 'again ' + await code(sl('POST', '/api/fiches', { case_id: r.id })));
     const g = await sl('GET', '/api/fiches/' + r.id), d = g.fiche.data;

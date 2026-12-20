@@ -140,7 +140,7 @@ function migrate() {
   const cols = t => { try { return db.prepare('PRAGMA table_info(' + t + ')').all().map(c => c.name); } catch (e) { return []; } };
   const add = (t, c, def) => { const have = cols(t); if (have.length && !have.includes(c)) db.exec('ALTER TABLE ' + t + ' ADD COLUMN ' + c + ' ' + def); };
   add('expenses', 'alloc_basis', 'TEXT'); add('expenses', 'alloc', 'TEXT'); add('bookings', 'actual', 'INTEGER NOT NULL DEFAULT 0'); add('period_locks', 'exceptions', 'TEXT'); add('gps_points', 'cid', 'TEXT'); add('finance_payments', 'note', 'TEXT'); add('finance_payments', 'authorised_by', 'TEXT');
-  add('users', 'mfa_last', 'INTEGER');
+  add('users', 'mfa_last', 'INTEGER'); add('users', 'mfa_pending', 'TEXT');
   require('./modules').migrate(add);
   add('runs', 'expected_end', 'INTEGER');
   // funeral scheme mirror: what the Platform needs on the first call (search by NIC or name, arrears, who is covered)

@@ -91,11 +91,11 @@ const flagsOf = id => DB().J(DB().one('SELECT flags FROM runs WHERE id=?', id).f
     const after = await refuse(c('GET', '/api/cases'));
     return { pass: me.mustChange === true && blocked.code === 'PASSWORD_CHANGE_REQUIRED' && after.ok, actual: 'me.mustChange=' + me.mustChange + '; before change: ' + (blocked.code || 'allowed') + '; after: ' + (after.ok ? 'allowed' : after.code) };
   });
-  await test('V73-02', 'MFA_REQUIRED in the environment is honoured for privileged roles', async () => {
+  await test('V73-02', 'MFA_REQUIRED in the environment is honoured for privileged roles (first sign-in asks them to set up their authenticator)', async () => {
     process.env.MFA_REQUIRED = '1'; const r = await refuse(anon('POST', '/api/auth/login', { username: 'ops', password: PW, kind: 'erp' }));
     const field = await refuse(anon('POST', '/api/auth/login', { username: 'ravi', password: PW, kind: 'mobile' })); delete process.env.MFA_REQUIRED;
     const ok = await refuse(anon('POST', '/api/auth/login', { username: 'ops', password: PW, kind: 'erp' }));
-    return { pass: r.code === 'MFA_ENROLMENT_REQUIRED' && field.ok && ok.ok, actual: 'ops with MFA_REQUIRED=1: ' + (r.code || 'allowed') + '; driver: ' + (field.ok ? 'allowed' : field.code) + '; ops without: ' + (ok.ok ? 'allowed' : ok.code) };
+    return { pass: r.code === 'MFA_ENROL' && field.ok && ok.ok, actual: 'ops with MFA_REQUIRED=1: ' + (r.code || 'allowed') + '; driver: ' + (field.ok ? 'allowed' : field.code) + '; ops without: ' + (ok.ok ? 'allowed' : ok.code) };
   });
   await test('V73-03', 'Failed sign-ins from one address do not lock the account for other addresses; a forged X-Forwarded-For is ignored', async () => {
     process.env.TRUST_PROXY = '1'; const from = ip => ({ 'X-Forwarded-For': ip }); const out = [];
@@ -315,10 +315,10 @@ const flagsOf = id => DB().J(DB().one('SELECT flags FROM runs WHERE id=?', id).f
     const id = call.id, cs = () => DB().one('SELECT * FROM cases WHERE id=?', id);
     log.push('new ' + cs().intake_status + '/' + cs().status, 'sales alerted ' + (notes('New case from the platform — ' + id).length > 0));
     log.push('platform sorts ' + await code(pf('POST', '/api/cases/' + id + '/sort', { client_type: 'Invoice' })));
-    await sales('POST', '/api/cases/' + id + '/sort', { client_type: 'Quotation', sfr_id: 'E13' });
+    await sales('POST', '/api/cases/' + id + '/sort', { client_type: 'Quotation' }); await (await E('coordinator'))('POST', '/api/cases/' + id + '/assign-sfr', { sfr_id: 'E13' });
     log.push('activate quotation ' + await code(sales('POST', '/api/cases/' + id + '/activate', { service_type: 'Burial', funeral_home: 'FH-RH' })));
     const st0 = (await ops('GET', '/api/funeral-status')).cases.some(x => x.id === id); log.push('quotation on funeral board ' + st0);
-    await sales('POST', '/api/cases/' + id + '/sort', { client_type: 'Invoice', sfr_id: 'E13' });
+    await sales('POST', '/api/cases/' + id + '/sort', { client_type: 'Invoice' }); await (await E('coordinator'))('POST', '/api/cases/' + id + '/assign-sfr', { sfr_id: 'E13' });
     log.push('transfer before activation ' + await code(sales('POST', '/api/cases/' + id + '/transfer-request', {})));
     await sales('POST', '/api/cases/' + id + '/activate', { service_type: 'Burial', funeral_home: 'FH-RH' });
     const wanted = t0 + 3 * 86400e3 + 60 * 60e3, tr = await sales('POST', '/api/cases/' + id + '/transfer-request', { wanted_at: iso(wanted), note: 'V73' });
@@ -347,7 +347,7 @@ const flagsOf = id => DB().J(DB().one('SELECT flags FROM runs WHERE id=?', id).f
     const r = await pf('POST', '/api/intake', Object.assign({}, base, { fs_number: 'CT-88231', scheme_plan: fs.plan })), c0 = DB().one('SELECT * FROM cases WHERE id=?', r.id);
     log.push('scheme client ' + c0.client_type + ' contract ' + c0.contract_no, 'contact ' + c0.contact);
     const unknown = await pf('POST', '/api/intake', Object.assign({}, base, { fs_number: 'FS-NOPE' })); log.push('unknown FS accepted ' + !!unknown.id + ' flagged ' + (await sales('GET', '/api/cases/' + unknown.id + '/intake')).fs_unverified);
-    await sales('POST', '/api/cases/' + r.id + '/sort', { client_type: 'Scheme', sfr_id: 'E13' });
+    await sales('POST', '/api/cases/' + r.id + '/sort', { client_type: 'Scheme' }); await (await E('coordinator'))('POST', '/api/cases/' + r.id + '/assign-sfr', { sfr_id: 'E13' });
     log.push('amend without reason ' + await code(pf('PATCH', '/api/cases/' + r.id + '/call', { tel1: '5999 0000' })));
     const a = await pf('PATCH', '/api/cases/' + r.id + '/call', { tel1: '5999 0000', contact_address: 'Rose-Hill', reason: 'Family gave a new number' });
     const c1 = DB().one('SELECT * FROM cases WHERE id=?', r.id), hist = DB().one("SELECT * FROM audit_log WHERE ref=? AND action='Call sheet amended'", r.id);
@@ -362,7 +362,7 @@ const flagsOf = id => DB().J(DB().one('SELECT flags FROM runs WHERE id=?', id).f
     const pf = await E('platform'), sales = await E('sales'), log = [], code = p => p.then(() => 'ok', e => e.code);
     const mk = async n => (await pf('POST', '/api/intake', { branch_id: 'B1', deceased: 'V73 home ' + n + ' (synthetic)', dod: ymd(Date.now()), contact_name: 'Mrs V73', tel1: '5782 3844', place_kind: 'Residence', deceased_address: 'Royal Road, Solferino ' + n })).id;
     const a = await mk('A'), b = await mk('B'), c = await mk('C');
-    for (const id of [a, b, c]) { await sales('POST', '/api/cases/' + id + '/sort', { client_type: 'Invoice', sfr_id: 'E13' }); await sales('POST', '/api/cases/' + id + '/activate', { service_type: 'Burial', funeral_home: 'FH-RH' }); }
+    for (const id of [a, b, c]) { await sales('POST', '/api/cases/' + id + '/sort', { client_type: 'Invoice' }); await (await E('coordinator'))('POST', '/api/cases/' + id + '/assign-sfr', { sfr_id: 'E13' }); await sales('POST', '/api/cases/' + id + '/activate', { service_type: 'Burial', funeral_home: 'FH-RH' }); }
     log.push('transfer before pin ' + await code(sales('POST', '/api/cases/' + a + '/transfer-request', {})));
     const lr = await sales('POST', '/api/cases/' + a + '/location-request'), token = lr.url.split('/loc/')[1];
     log.push('whatsapp to 2305782... ' + /wa\.me\/23057823844\?text=/.test(lr.whatsapp));

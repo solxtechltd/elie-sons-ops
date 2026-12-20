@@ -52,6 +52,36 @@ function ensure() {
   // keep the catalogue's grouping and order current (never the price or the active flag someone set)
   sort = 0; CAT.ALL_ITEMS.forEach(i => D.run('UPDATE price_items SET cat=?, section=?, sort=? WHERE id=?', i.cat, i.section, ++sort, i.id));
   CAT.FACILITIES.forEach((f, n) => D.run('INSERT OR IGNORE INTO facilities(id, kind, name, price, open, close, active, sort) VALUES(?,?,?,NULL,?,?,1,?)', f.id, f.kind, f.name, f.open || null, f.close || null, n + 1));
+  importFromEnv();
+}
+
+/* Price list import (Settings → Price list, or the PRICE_LIST_CSV_B64 server variable): "item_id,price" or "label,price" per line. */
+function importCsv(ctx, csv) {
+    const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const rows = parseCsv(csv); if (!rows.length) throw new AppError(400, 'EMPTY', 'Paste the CSV text: one line per service, "item_id,price" or "label,price".');
+    const items = D.all('SELECT * FROM price_items'), byId = Object.fromEntries(items.map(i => [i.id.toLowerCase(), i]));
+    let updated = 0, same = 0; const unmatched = [];
+    rows.forEach((cells, i) => {
+      const key = cells[0], price = toPrice(cells[cells.length - 1]);
+      if (cells.length < 2 || price == null) { if (i === 0) return; unmatched.push({ line: i + 1, text: cells.join(','), why: 'No valid price' }); return; } // first line may be a header
+      const k = norm(key), it = byId[k] || items.find(x => norm(x.en) === k) || items.find(x => norm(x.fr) === k);
+      if (!it) { unmatched.push({ line: i + 1, text: cells.join(','), why: 'No service with this id or name' }); return; }
+      if (it.price === price) { same++; return; }
+      D.update('price_items', it.id, { price, updated_at: ctx.now, updated_by: ctx.user.username }); updated++;
+      D.audit(ctx, 'Price list', it.id, 'Imported', { price: it.price }, { price }, 'CSV import');
+    });
+    return { ok: true, rows: rows.length, updated, unchanged: same, unmatched };
+}
+/* The real price list is confidential, so it is never in the code: the server variable PRICE_LIST_CSV_B64 (base64 of the CSV) is
+   imported once per version of its content, so later changes made in Settings are not overwritten at every restart. */
+function importFromEnv() {
+  const b64 = process.env.PRICE_LIST_CSV_B64; if (!b64) return;
+  const csv = Buffer.from(b64, 'base64').toString('utf8'), hash = require('crypto').createHash('sha256').update(csv).digest('hex');
+  if (D.setting('price_list_env_hash', null) === hash) return;
+  const ctx = { user: { id: 'system', username: 'system (price list variable)', role: 'system' }, now: Date.now() };
+  let r; try { r = D.tx(() => importCsv(ctx, csv)); } catch (e) { console.error('[price list] PRICE_LIST_CSV_B64 could not be imported: ' + e.message); return; }
+  D.setSetting('price_list_env_hash', hash);
+  console.log('[price list] imported from PRICE_LIST_CSV_B64: ' + r.updated + ' updated, ' + r.unchanged + ' unchanged, ' + r.unmatched.length + ' not matched');
 }
 
 /* ---------- Mauritius NIC: letter + DDMMYY of birth + 6 digits + check character (ERP 001 nicInfo / dobFromNIC / ageFrom) ---------- */
@@ -509,19 +539,7 @@ function routes(r, { P }) {
   }));
   r('POST', '/api/settings/price-list/import', (ctx, q, b) => D.tx(() => {
     withP(ctx); ctx.write(P.SETTINGS, 'import the price list');
-    const rows = parseCsv(b.csv); if (!rows.length) throw new AppError(400, 'EMPTY', 'Paste the CSV text: one line per service, "item_id,price" or "label,price".');
-    const items = D.all('SELECT * FROM price_items'), byId = Object.fromEntries(items.map(i => [i.id.toLowerCase(), i]));
-    let updated = 0, same = 0; const unmatched = [];
-    rows.forEach((cells, i) => {
-      const key = cells[0], price = toPrice(cells[cells.length - 1]);
-      if (cells.length < 2 || price == null) { if (i === 0) return; unmatched.push({ line: i + 1, text: cells.join(','), why: 'No valid price' }); return; } // first line may be a header
-      const k = norm(key), it = byId[k] || items.find(x => norm(x.en) === k) || items.find(x => norm(x.fr) === k);
-      if (!it) { unmatched.push({ line: i + 1, text: cells.join(','), why: 'No service with this id or name' }); return; }
-      if (it.price === price) { same++; return; }
-      D.update('price_items', it.id, { price, updated_at: ctx.now, updated_by: ctx.user.username }); updated++;
-      D.audit(ctx, 'Price list', it.id, 'Imported', { price: it.price }, { price }, 'CSV import');
-    });
-    return { ok: true, rows: rows.length, updated, unchanged: same, unmatched };
+    return importCsv(ctx, b.csv);
   }));
   r('GET', '/api/settings/facilities', ctx => { withP(ctx); ctx.need(P.SETTINGS, 'manage chapels and facilities'); return { facilities: FAC(), kinds: KINDS, buffer_min: bufferMin() }; });
   const facIn = (b, prev) => {
@@ -559,7 +577,7 @@ function seedDemo(D_, now) {
   if (!c) {
     const IN = require('../engine/intake'), pf = ctxFor('platform', now - 50 * MIN), sl = ctxFor('sales', now - 45 * MIN);
     const a = IN.createCall(pf, { branch_id: 'B1', caller_name: 'Demo caller (synthetic)', caller_phone: '+230 5 700 0000', caller_relation: 'Son', deceased: 'Demo deceased (synthetic)', dod: ymd(now), loc_deceased: 'RES-VAC' });
-    IN.sortCase(sl, a.id, { client_type: 'Invoice', sfr_id: 'E13' }); IN.activate(sl, a.id, { service_type: 'Burial', funeral_home: 'FH-RH' });
+    IN.sortCase(sl, a.id, { client_type: 'Invoice' }); IN.assignSfr(ctxFor('coordinator', now - 44 * MIN), a.id, { sfr_id: 'E13' }); IN.activate(sl, a.id, { service_type: 'Burial', funeral_home: 'FH-RH' });
     c = D.one('SELECT * FROM cases WHERE id=?', a.id);
   }
   const ctx = Object.assign(ctxFor('sales', now - 5 * MIN), { P: require('../auth').P });

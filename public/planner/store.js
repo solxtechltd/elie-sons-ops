@@ -126,7 +126,7 @@ body.ro [data-new],body.ro [data-edit],body.ro [data-assign],body.ro [data-addve
           const r = await api('POST', '/api/auth/login', { username: f.u.value.trim(), password: f.p.value, kind: 'erp' });
           tok = r.token; try { sessionStorage.setItem('es-erp-token', tok); } catch (e) { }
           if (mode === 'local' && window.__plannerStarted) location.reload(); else { w.remove(); res(true); }
-        } catch (e) { le.textContent = e.code === 'MFA_REQUIRED' || e.code === 'MFA_ENROLMENT_REQUIRED' ? 'This account uses an authenticator code: sign in from the Operations system (/erp/) first, then open the Fleet Planner.' : e.message; le.hidden = false; }
+        } catch (e) { le.textContent = e.code === 'MFA_REQUIRED' || e.code === 'MFA_ENROLMENT_REQUIRED' || e.code === 'MFA_ENROL' ? 'This account uses an authenticator code: sign in from the Operations system (/erp/) first, then open the Fleet Planner.' : e.message; le.hidden = false; }
       };
     });
   }

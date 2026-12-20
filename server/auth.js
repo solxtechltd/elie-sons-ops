@@ -13,7 +13,7 @@ const P = {
   FIN_R: 'finance.read', FIN_W: 'finance.write', BUDGET_W: 'budget.write', PERIOD: 'period.lock', REPORTS: 'reports.read', SETTINGS: 'settings.admin', USERS: 'users.admin', AUDIT: 'audit.read',
   TRACK: 'tracking.read', INCIDENT_W: 'incident.write', MOBILE: 'mobile.self', BACKUP: 'backup.admin', MORGUE_W: 'morgue.write', INTAKE: 'intake.write', SALES: 'sales.write', TRANSFER: 'transfer.allocate', FLOWER_ORDER: 'flowers.order', FLOWER_SHOP: 'flowers.shop',
   // operations modules
-  FICHE: 'fiche.write', STORE_R: 'store.read', STORE: 'store.write', BILL: 'billing.write', BILL_CONFIRM: 'billing.confirm', SCHEME_R: 'scheme.read', SCHEME: 'scheme.write', KYC: 'scheme.approve'
+  FICHE: 'fiche.write', STORE_R: 'store.read', STORE: 'store.write', BILL: 'billing.write', BILL_CONFIRM: 'billing.confirm', SCHEME_R: 'scheme.read', SCHEME: 'scheme.write', KYC: 'scheme.approve', SFR_ASSIGN: 'sfr.assign'
 };
 const ALL = Object.values(P);
 const READ = [P.DASH, P.CASE_R, P.DECEASED, P.FLEET_R, P.STAFF_R, P.RATES, P.COST_R, P.FIN_R, P.REPORTS, P.AUDIT, P.TRACK, P.STORE_R, P.SCHEME_R];
@@ -22,7 +22,7 @@ const ROLES = {
   'Executive Management': { perms: READ.concat([P.COST_APPROVE]), nav: ['dashboard', 'operations', 'fleet', 'staff', 'finance', 'reports', 'store', 'billing', 'scheme'], privileged: true },
   'Finance Manager': { perms: [P.DASH, P.CASE_R, P.COST_R, P.COST_APPROVE, P.FIN_R, P.FIN_W, P.BUDGET_W, P.EXP_APPROVE, P.ACCT, P.EXPORT_CONFIRM, P.PERIOD, P.REPORTS, P.RATES, P.STAFF_R, P.FLEET_R, P.ENERGY_APPROVE, P.MAINT_APPROVE, P.AUDIT, P.BILL, P.BILL_CONFIRM, P.SCHEME_R, P.SCHEME, P.STORE_R], nav: ['dashboard', 'finance', 'staff', 'reports', 'billing', 'scheme'], privileged: true },
   'Fleet Manager': { perms: [P.DASH, P.FLEET_R, P.FLEET_W, P.DOC_VERIFY, P.DEFECT_CLEAR, P.ODO_REVIEW, P.MAINT_APPROVE, P.ENERGY_W, P.ENERGY_APPROVE, P.INCIDENT_W, P.TRACK, P.REPORTS, P.CASE_R, P.EXP_SUBMIT], nav: ['dashboard', 'fleet', 'planning', 'reports'], privileged: true },
-  'Operations Manager': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.DISPATCH, P.RUN_APPROVE, P.MISSION_CLOSE, P.FLEET_R, P.STAFF_R, P.TIME_W, P.TIME_SUP, P.TRACK, P.INCIDENT_W, P.REPORTS, P.ODO_REVIEW, P.DEFECT_CLEAR, P.EXP_SUBMIT, P.COST_R, P.MORGUE_W, P.INTAKE, P.SALES, P.TRANSFER, P.FLOWER_ORDER, P.FICHE, P.STORE_R, P.BILL, P.SCHEME_R], nav: ['dashboard', 'operations', 'planning', 'fleet', 'staff', 'reports', 'store', 'billing'], privileged: true },
+  'Operations Manager': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.DISPATCH, P.RUN_APPROVE, P.MISSION_CLOSE, P.FLEET_R, P.STAFF_R, P.TIME_W, P.TIME_SUP, P.TRACK, P.INCIDENT_W, P.REPORTS, P.ODO_REVIEW, P.DEFECT_CLEAR, P.EXP_SUBMIT, P.COST_R, P.MORGUE_W, P.INTAKE, P.SALES, P.SFR_ASSIGN, P.TRANSFER, P.FLOWER_ORDER, P.FICHE, P.STORE_R, P.BILL, P.SCHEME_R], nav: ['dashboard', 'operations', 'planning', 'fleet', 'staff', 'reports', 'store', 'billing'], privileged: true },
   'Dispatcher': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.DISPATCH, P.FLEET_R, P.STAFF_R, P.TRACK, P.INCIDENT_W, P.TRANSFER, P.FLOWER_ORDER], nav: ['dashboard', 'operations', 'planning', 'fleet'], privileged: true },
   'QC Officer': { perms: [P.DASH, P.CASE_R, P.DECEASED, P.MORGUE_W, P.TRANSFER, P.FLEET_R, P.STAFF_R, P.TRACK, P.STORE_R], nav: ['dashboard', 'operations', 'planning', 'store'] },
   'Florist': { perms: [P.DASH, P.CASE_R, P.FLOWER_SHOP, P.FLOWER_ORDER, P.STORE_R], nav: ['dashboard', 'operations'] },
@@ -33,7 +33,7 @@ const ROLES = {
   'Scheme Officer': { perms: [P.DASH, P.CASE_R, P.SCHEME_R, P.SCHEME], nav: ['dashboard', 'scheme'] },
   'Compliance Manager': { perms: [P.DASH, P.SCHEME_R, P.SCHEME, P.KYC, P.AUDIT], nav: ['dashboard', 'scheme'] },
   'SFR': { perms: [P.MOBILE, P.EXP_SUBMIT, P.FICHE], nav: [] },
-  'Funeral Coordinator': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.FLOWER_ORDER, P.FICHE, P.STORE_R, P.SCHEME_R], nav: ['dashboard', 'operations'] },
+  'Funeral Coordinator': { perms: [P.DASH, P.CASE_R, P.CASE_W, P.DECEASED, P.SFR_ASSIGN, P.FLOWER_ORDER, P.FICHE, P.STORE_R, P.SCHEME_R], nav: ['dashboard', 'operations'] },
   'HR Officer': { perms: [P.DASH, P.STAFF_R, P.STAFF_W, P.RATES, P.TIME_W, P.TIME_HR, P.PAYROLL, P.EXPORT_CONFIRM, P.REPORTS], nav: ['dashboard', 'staff', 'reports'], privileged: true },
   'Maintenance Officer': { perms: [P.DASH, P.FLEET_R, P.FLEET_W, P.DEFECT_CLEAR, P.ODO_REVIEW, P.INCIDENT_W], nav: ['dashboard', 'fleet'] },
   'Team Leader': { perms: [P.MOBILE, P.EXP_SUBMIT], nav: [] },
@@ -80,11 +80,23 @@ function login({ username, password, otp, kind, deviceId, deviceLabel, platform,
   const mfaOn = process.env.MFA_REQUIRED != null && process.env.MFA_REQUIRED !== '' ? envFlag(process.env.MFA_REQUIRED) : D.setting('mfa_required', false);
   const mfaRequired = mfaOn && role.privileged;
   if (u.mfa_secret || mfaRequired) {
-    if (!u.mfa_secret) throw new AppError(403, 'MFA_ENROLMENT_REQUIRED', 'Multifactor authentication must be enrolled by an administrator before you can sign in.');
-    if (!otp) throw new AppError(401, 'MFA_REQUIRED', 'Enter the 6-digit code from your authenticator app.');
-    const step = totpStep(u.mfa_secret, otp, u.mfa_last || 0);
-    if (!step) throw new AppError(401, 'MFA_INVALID', 'Invalid or already used authenticator code.');
-    D.run('UPDATE users SET mfa_last=? WHERE id=?', step, u.id);
+    if (!u.mfa_secret) {
+      // First sign-in of a privileged account that must use two-step sign-in: after the correct password, the user sets up their own
+      // authenticator (the secret is shown only to someone who knows the password) and confirms it with a first code.
+      // Without this, a new production database could not be entered at all: only an administrator can enrol others.
+      const pending = u.mfa_pending || b32enc(crypto.randomBytes(20)); if (!u.mfa_pending) D.run('UPDATE users SET mfa_pending=? WHERE id=?', pending, u.id);
+      const enrol = { secret: pending, otpauth: 'otpauth://totp/ElieSons:' + u.username + '?secret=' + pending + '&issuer=Elie%20%26%20Sons' };
+      if (!otp) throw new AppError(401, 'MFA_ENROL', 'Set up two-step sign-in: add this account to your authenticator app, then enter its 6-digit code.', enrol);
+      const step = totpStep(pending, otp, 0);
+      if (!step) throw new AppError(401, 'MFA_ENROL', 'That code did not match. Check the account in your authenticator app and enter the current code.', enrol);
+      D.run('UPDATE users SET mfa_secret=?, mfa_pending=NULL, mfa_last=? WHERE id=?', pending, step, u.id);
+      D.audit({ user: { id: u.id, username: u.username, role: u.role }, ip }, 'Security', u.username, 'Two-step sign-in set up at first sign-in', null, null);
+    } else {
+      if (!otp) throw new AppError(401, 'MFA_REQUIRED', 'Enter the 6-digit code from your authenticator app.');
+      const step = totpStep(u.mfa_secret, otp, u.mfa_last || 0);
+      if (!step) throw new AppError(401, 'MFA_INVALID', 'Invalid or already used authenticator code.');
+      D.run('UPDATE users SET mfa_last=? WHERE id=?', step, u.id);
+    }
   }
   D.run('DELETE FROM login_failures WHERE user_id=?', u.id);
   D.run('UPDATE users SET failed=0, locked_until=0 WHERE id=?', u.id);
