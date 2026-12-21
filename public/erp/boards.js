@@ -12,7 +12,7 @@
         <div class="bd-chips">${c.fiche ? `<span class="b ${c.fiche === 'Completed' ? 'ok' : 'info'}">${E(T('Fiche'))}: ${E(T(c.fiche))}</span>` : ''}${c.cleared === true ? `<span class="b ok">${E(T('Payment cleared'))}</span>` : c.cleared === false ? `<span class="b warn">${E(T('Balance due'))}</span>` : ''}${c.client_type ? `<span class="b">${E(T(c.client_type))}</span>` : ''}</div>
         ${c.flags.map(f => `<div class="bd-flag">${E(T(f))}</div>`).join('')}</a>`;
     v.innerHTML = `<div class="fc-tiles" style="margin-bottom:14px">${tile('Open cases', d.counts.open)}${tile('Funerals today', d.counts.today)}${tile('Funerals tomorrow', d.counts.tomorrow)}${tile('In cold room', d.counts.cold_room)}${tile('Vehicles out', d.counts.vehicles_out)}${tile('Need attention', d.counts.flagged, true)}</div>
-      <div class="bar" style="margin-bottom:8px"><span class="note">${E(T('Every open case, from the first call to closing. Click a case to open it. Updated'))} ${E(fdt(d.now))}.</span><button class="btn sm" data-act="bdLegend">${E(T('The 16 stages'))}</button></div>
+      <div class="bar" style="margin-bottom:8px"><span class="note">${E(T('Every open case, from the first call to closing. Click a case to open it. Updated'))} ${E(fdt(d.now))}.</span><button class="btn sm" data-act="bdLegend">${E(T('The 16 stages'))}</button><span class="sp"></span>${typeof newCallBtn === 'function' ? newCallBtn() : ''}</div>
       <div class="bd-cols">${d.columns.map(col => { const l = d.cards.filter(c => c.column === col.key); return `<div class="bd-col"><h3>${E(T(col.label))} <span class="b">${l.length}</span></h3>${l.map(card).join('') || `<p class="muted small">${E(T('None'))}</p>`}</div>`; }).join('')}</div>`;
     S.bdStages = d.stages;
   };
