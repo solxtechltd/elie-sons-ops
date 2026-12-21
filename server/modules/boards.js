@@ -117,8 +117,44 @@ function daySheet(ctx, day) {
   return { day, cases: out };
 }
 
+/* ---------- Simpler screens (testing: SIMPLE_UI=1) ---------- */
+/** Where one case stands: its stage, the 7 columns as a progress bar, and the facts the case page needs to offer the next step. */
+function progress(ctx, caseId) {
+  const c = D.one('SELECT * FROM cases WHERE id=?', caseId); if (!c) throw new AppError(404, 'NOT_FOUND', 'Case ' + caseId);
+  ctx.scope(c.branch_id, c.entity_id);
+  const x = caseFacts(c), n = stageOf(c, x), st = STAGES[n - 1], col = COLUMNS.findIndex(k => k[0] === st[2]);
+  const sh = has('scheme_handoffs') ? D.one('SELECT status FROM scheme_handoffs WHERE case_id=?', c.id) : null;
+  return { stage: n, label: st[1], column: st[2], stages: STAGES.length,
+    columns: COLUMNS.map(([key, label], i) => ({ key, label, state: i < col ? 'done' : i === col ? 'current' : 'todo' })),
+    facts: { intake_status: c.intake_status || 'New', client_type: c.client_type || null, has_sfr: !!c.sfr_id, scheme: sh ? sh.status : null, hold: x.hold, transfer: x.transfer,
+      fiche: x.fiche ? x.fiche.status : null, invoiced: x.invoiced, cleared: x.cleared, closed: ['Closed', 'Cancelled'].includes(c.status) } };
+}
+/** "My work": what needs this person today, by what their role can do. */
+function myWork(ctx, P) {
+  const can = p => ctx.can(p), see = c => can(P.DECEASED) || (ctx.empId && c.sfr_id === ctx.empId), now = Date.now();
+  const open = D.all("SELECT * FROM cases WHERE status NOT IN ('Closed','Cancelled') ORDER BY registered DESC LIMIT 400").filter(c => ctx.inScope(c.branch_id, c.entity_id));
+  const item = (c, note) => ({ id: c.id, deceased: see(c) ? c.deceased : 'Restricted', note, registered: c.registered });
+  const out = [], add = (key, title, items, empty, act) => out.push({ key, title, items: items.slice(0, 30), count: items.length, empty, act: act || null });
+  const ACTIVE_TYPES = ['Scheme', 'Invoice', 'Repatriation'];
+  if (can(P.INTAKE)) add('calls', 'Calls registered today', open.filter(c => now - c.registered < 24 * HR && c.registered >= Date.parse(ymd(now) + 'T00:00:00Z') - 4 * HR).map(c => item(c, c.client_type || 'To sort')), 'No call registered today yet.', { label: 'New first call', href: '#/operations/intake' });
+  if (can(P.SALES)) add('sort', 'Cases to sort', open.filter(c => !c.client_type).map(c => item(c, 'Choose the client type')), 'Nothing to sort.');
+  if (can(P.SFR_ASSIGN)) add('sfr', 'Cases waiting for an SFR', open.filter(c => !c.sfr_id && !['Quotation', 'Not yet deceased'].includes(c.client_type)).map(c => item(c, c.client_type || 'Not sorted yet')), 'Every case has its SFR.');
+  if ((can(P.SFR_ASSIGN) || can(P.SALES)) && has('scheme_handoffs') && require('./schemelink').external())
+    add('scheme', 'Scheme cases waiting for the scheme system', D.all("SELECT h.status, c.* FROM scheme_handoffs h JOIN cases c ON c.id=h.case_id WHERE h.status<>'Clear' AND c.status NOT IN ('Closed','Cancelled')").filter(c => ctx.inScope(c.branch_id, c.entity_id)).map(c => item(c, c.status === 'On hold' ? 'On hold: arrears' : 'Waiting for its answer')), 'No scheme case waiting.');
+  if (can(P.SALES)) add('activate', 'Cases to activate', open.filter(c => ACTIVE_TYPES.includes(c.client_type) && c.sfr_id && c.intake_status !== 'Active').map(c => item(c, 'The family has confirmed? Activate the case')), 'Nothing to activate.');
+  if (can(P.TRANSFER)) add('transfer', 'Transfer vehicles to send', D.all("SELECT t.wanted_at, c.* FROM transfer_requests t JOIN cases c ON c.id=t.case_id WHERE t.status='Requested'").filter(c => ctx.inScope(c.branch_id, c.entity_id)).map(c => item(c, 'Wanted ' + localIso(c.wanted_at).slice(11, 16))), 'No transfer waiting.', { label: 'Transfer requests', href: '#/operations/transfers' });
+  if (can(P.FICHE) && has('fiches')) add('fiche', 'Fiches to open or complete', open.filter(c => c.intake_status === 'Active').map(c => ({ c, f: D.one('SELECT status FROM fiches WHERE case_id=?', c.id) })).filter(x => !x.f || x.f.status !== 'Completed').map(x => item(x.c, x.f ? 'Fiche in draft' : 'Fiche not opened yet')), 'All fiches are completed.');
+  if (can(P.STORE_R) && has('requirements')) add('store', 'Store: items to prepare', D.all("SELECT r.case_id, SUM(r.status='Short') short, COUNT(*) n FROM requirements r WHERE r.status IN ('Reserved','Short') GROUP BY r.case_id").map(r => ({ r, c: D.one('SELECT * FROM cases WHERE id=?', r.case_id) })).filter(x => x.c && ctx.inScope(x.c.branch_id, x.c.entity_id)).map(x => item(x.c, x.r.n + ' item(s) to pick' + (x.r.short ? ', ' + x.r.short + ' short' : ''))), 'Nothing to prepare.', { label: 'Case requirements', href: '#/store/requirements' });
+  if (can(P.BILL_CONFIRM) && has('payments')) add('confirm', 'Payments to confirm', D.all("SELECT p.amount, c.* FROM payments p JOIN cases c ON c.id=p.case_id WHERE p.status='Recorded'").filter(c => ctx.inScope(c.branch_id, c.entity_id)).map(c => item(c, 'Rs ' + Number(c.amount).toLocaleString('en-US'))), 'No payment to confirm.', { label: 'Payments', href: '#/billing/payments' });
+  if (can(P.BILL) && has('invoices')) add('invoice', 'Invoices to issue', D.all("SELECT c.* FROM invoices i JOIN cases c ON c.id=i.case_id WHERE i.status='Draft'").filter(c => ctx.inScope(c.branch_id, c.entity_id)).map(c => item(c, 'Draft invoice')), 'No draft invoice.', { label: 'Invoices', href: '#/billing/invoices' });
+  if (ctx.empId) add('mine', 'My cases', open.filter(c => c.sfr_id === ctx.empId).map(c => item(c, c.intake_status === 'Active' ? 'Active' : 'Assigned to you')), 'No case assigned to you.');
+  return { sections: out, now };
+}
+
 function routes(r, { P }) {
+  r('GET', '/api/cases/:id/progress', (ctx, q, b, req, p) => { ctx.need(P.CASE_R); return progress(ctx, p.id); });
+  r('GET', '/api/mywork', ctx => { ctx.need(P.DASH); return myWork(ctx, P); });
   r('GET', '/api/directors/board', ctx => { ctx.need(P.DASH); return board(ctx); });
   r('GET', '/api/dayboard', (ctx, q) => { ctx.need(P.CASE_R); return daySheet(ctx, q.date || ymd(Date.now())); });
 }
-module.exports = { routes, board, daySheet, STAGES, stageOf };
+module.exports = { routes, board, daySheet, STAGES, stageOf, progress, myWork };

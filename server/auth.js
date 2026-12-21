@@ -112,7 +112,7 @@ function login({ username, password, otp, kind, deviceId, deviceLabel, platform,
   D.audit({ user: u, ip, device: dev && dev.id }, 'Security', u.username, 'Signed in (' + kind + ')', null, null);
   return { token, user: publicUser(u), deviceId: dev && dev.id, mustChange: !!u.must_change };
 }
-function publicUser(u) { const r = ROLES[u.role] || { perms: [], nav: [] }; const e = u.employee_id && D.one('SELECT id,name,roles,branch_id FROM employees WHERE id=?', u.employee_id); return { id: u.id, username: u.username, role: u.role, mustChange: !!u.must_change, employee: e ? { id: e.id, name: e.name, roles: D.J(e.roles, []) } : null, perms: r.perms, nav: r.nav, schemeExternal: SCHEME_EXTERNAL(), readOnly: !!r.readOnly, entityScope: u.entity_scope, branchScope: u.branch_scope }; }
+function publicUser(u) { const r = ROLES[u.role] || { perms: [], nav: [] }; const e = u.employee_id && D.one('SELECT id,name,roles,branch_id FROM employees WHERE id=?', u.employee_id); return { id: u.id, username: u.username, role: u.role, mustChange: !!u.must_change, employee: e ? { id: e.id, name: e.name, roles: D.J(e.roles, []) } : null, perms: r.perms, nav: r.nav, schemeExternal: SCHEME_EXTERNAL(), simpleUi: /^(1|true|yes|on)$/i.test(String(process.env.SIMPLE_UI || '')), manager: !!r.privileged, readOnly: !!r.readOnly, entityScope: u.entity_scope, branchScope: u.branch_scope }; }
 function authenticate(token) {
   if (!token) throw new AppError(401, 'UNAUTHENTICATED', 'Sign in required.');
   const s = D.one('SELECT * FROM sessions WHERE token_hash=?', sha256(token));

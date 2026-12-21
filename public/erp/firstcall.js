@@ -32,6 +32,9 @@
   const today = () => new Date().toISOString().slice(0, 10);
   const owing = s => s && s.months_outstanding > 0;
   // the scheme is administered in a separate system: the first call only notes the FS number and hands the case over
+  // simpler screens (testing): fields that are not needed on most calls fold under "More details"
+  const SIMPLE = () => !!(S.me && S.me.simpleUi);
+  const more = (html, open) => SIMPLE() ? `<details class="fc-more"${open ? ' open' : ''}><summary>${E(T('More details'))}</summary><div class="fg">${html}</div></details>` : `<div class="fg">${html}</div>`;
   const EXT = () => !!(opts.scheme_system && opts.scheme_system.external), SYS = () => (opts.scheme_system && opts.scheme_system.name) || T('the scheme system');
 
   function steps() {
@@ -80,7 +83,8 @@
     const abroad = val('death_place') === 'Outside Mauritius', kind = val('place_kind');
     const fromScheme = F.scheme && F.member >= 0;
     return `<h3>${E(T('The deceased'))}</h3>
-      <div class="fg">${inp('deceased', 'Name of deceased', { req: true, w: 'w2', badge: fromScheme ? 'From scheme' : '' })}${inp('maiden_name', 'Maiden name')}${inp('nic', 'NIC number', { ph: 'A0101601234567', badge: fromScheme && val('nic') ? 'From scheme' : '' })}${inp('dod', 'Date of death', { t: 'date', max: today() })}${inp('deceased_address', 'Address of deceased', { w: 'w2' })}</div>
+      <div class="fg">${inp('deceased', 'Name of deceased', { req: true, w: 'w2', badge: fromScheme ? 'From scheme' : '' })}${inp('nic', 'NIC number', { ph: 'A0101601234567', badge: fromScheme && val('nic') ? 'From scheme' : '' })}${inp('dod', 'Date of death', { t: 'date', max: today() })}</div>
+      ${more(inp('maiden_name', 'Maiden name') + inp('deceased_address', 'Address of deceased', { w: 'w2' }), val('maiden_name') || val('deceased_address'))}
       ${q('Cause of death', seg('cause', opts.cause || []))}
       ${q('Place of death', seg('death_place', opts.death_place || []) + (abroad
         ? `<div class="iss warn"><b>${E(T('Repatriation required'))}</b></div><div class="fg">${inp('death_country', 'Country')}${inp('place_detail', 'Location', { ph: T('City, hospital or address'), w: 'w2' })}${inp('repatriation_detail', 'Repatriation details', { w: 'w3' })}</div>`
@@ -94,12 +98,13 @@
   function step4() {
     const types = [['Invoice', 'Invoice client'], ['Quotation', 'Quotation'], ['Repatriation', 'Repatriation'], ['Not yet deceased', 'Not yet deceased']];
     return `<h3>${E(T('Caller'))}</h3>
-      <div class="fg">${inp('contact_name', 'Contact person', { w: 'w2' })}${inp('tel1', 'Telephone 1', { t: 'tel' })}${inp('tel2', 'Telephone 2', { t: 'tel' })}${inp('tel_more', 'Other numbers', { ph: T('separate with commas'), w: 'w2' })}</div>
+      <div class="fg">${inp('contact_name', 'Contact person', { w: 'w2' })}${inp('tel1', 'Telephone 1', { t: 'tel' })}${SIMPLE() ? '' : inp('tel2', 'Telephone 2', { t: 'tel' }) + inp('tel_more', 'Other numbers', { ph: T('separate with commas'), w: 'w2' })}</div>
       <label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-k="no_caller"${val('no_caller') ? ' checked' : ''}> ${E(T('Caller did not give a name or number (explain in the notes)'))}</label>
       ${q('Relationship to the deceased', seg('relationship', opts.relationship || []))}
-      <div class="fg">${inp('contact_address', 'Address of contact', { w: 'w3' })}</div>
+      ${SIMPLE() ? '' : `<div class="fg">${inp('contact_address', 'Address of contact', { w: 'w3' })}</div>`}
       ${F.scheme ? '' : q('Client type', seg('client_type', types, T('Leave empty if not known yet: Sales will sort the case.')))}
-      <div class="fg">${sel('coordinator', 'Coordinator', opts.coordinators || [])}${inp('coordinator_at', 'Time coordinator informed', { t: 'time' })}${sel('branch_id', 'Branch', (S.ref.branches || []).map(b => [b.id, b.name]))}</div>
+      ${SIMPLE() ? more(inp('tel2', 'Telephone 2', { t: 'tel' }) + inp('tel_more', 'Other numbers', { ph: T('separate with commas'), w: 'w2' }) + inp('contact_address', 'Address of contact', { w: 'w3' }) + sel('coordinator', 'Coordinator', opts.coordinators || []) + inp('coordinator_at', 'Time coordinator informed', { t: 'time' }) + sel('branch_id', 'Branch', (S.ref.branches || []).map(b => [b.id, b.name])), val('tel2') || val('tel_more') || val('contact_address') || val('coordinator'))
+        : `<div class="fg">${sel('coordinator', 'Coordinator', opts.coordinators || [])}${inp('coordinator_at', 'Time coordinator informed', { t: 'time' })}${sel('branch_id', 'Branch', (S.ref.branches || []).map(b => [b.id, b.name]))}</div>`}
       <label class="f">${E(T('Notes for Sales'))}<textarea data-k="notes" rows="3">${E(val('notes'))}</textarea></label>
       <p class="err" id="fcErr4"></p>
       <div class="bar fc-act"><button type="button" class="btn" data-fc="back">${E(T('Back'))}</button><button type="button" class="btn pri" data-fc="create">${E(T('Create case'))}</button></div>`;

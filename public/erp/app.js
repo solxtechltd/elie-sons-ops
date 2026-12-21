@@ -36,6 +36,7 @@ function parseHash() { const p = location.hash.replace(/^#\/?/, '').split('/').m
 
 async function render() {
   if (!S.me) return;
+  if (S.me.simpleUi && window.simpleNav) window.simpleNav();
   if (S.me.schemeExternal && window.schemeLinkNav) window.schemeLinkNav();
   let { g, p, arg } = parseHash();
   const groups = S.me.nav.filter(x => groupPages(x).length);
@@ -43,6 +44,7 @@ async function render() {
   const pages = groupPages(g); if (!pages.find(x => x[0] === p)) p = pages[0][0];
   { const want = parseHash(); if (want.g !== g || want.p !== p) history.replaceState(null, '', '#/' + g + '/' + p); } // a page this role cannot open: show the address of the page actually displayed
   $('#nav').innerHTML = '<a href="/home/" class="allmods">⌂ ' + E(T('All modules')) + '</a>' + groups.map(x => `<a href="${moduleLink(x) || '#/' + x + '/' + groupPages(x)[0][0]}" class="${x === g ? 'on' : ''}">${E(T(NAV[x].t))}${moduleLink(x) ? ' ↗' : ''}</a>`).join('');
+  if (S.me.simpleUi && window.simpleNavDom) window.simpleNavDom($('#nav'), g);
   $('#subnav').innerHTML = pages.length > 1 ? pages.map(x => `<a href="#/${g}/${x[0]}" class="${x[0] === p ? 'on' : ''}">${E(T(x[1]))}</a>`).join('') : '';
   $('#subnav').hidden = pages.length < 2;
   const title = (pages.find(x => x[0] === p) || [, ''])[1];
@@ -281,8 +283,9 @@ async function caseDetail(v, id) {
   const d = await api('GET', '/api/cases/' + encodeURIComponent(id)), c = d.case, k = d.costs, B = k.buckets;
   v.innerHTML = `<div class="bar"><a href="#/operations/cases">← ${T('Funeral cases')}</a><h2 style="margin:0">${E(c.id)}</h2>${badge(c.status)}<span class="sp"></span>
    ${can('case.write') && !ro() ? `<button class="btn" data-act="caseEdit" data-id="${E(c.id)}">Amend case</button>${can('fiche.write|case.read') ? `<a class="btn" href="#/operations/fiches/${E(c.id)}">Fiche technique</a>` : ''}<button class="btn pri" data-go="#/operations/wizard/${E(c.id)}">+ Add mission to this case</button>` : ''}</div>
-  ${caseSummary(d, k)}
+  ${S.me.simpleUi ? '<div id="nxPanel"></div>' : caseSummary(d, k)}
   <div id="inPanel"></div><div id="slPanel"></div><div id="fsPanel"></div><div id="flPanel"></div><div id="caseStore"></div><div id="blPanel"></div>
+  ${S.me.simpleUi ? `<details class="case-more"><summary>${E(T('Costs, vehicle runs and history'))}</summary>${caseSummary(d, k)}` : ''}
   <div class="grid g2"><div class="panel"><h3>Case</h3>${kv([['Contract', E(c.contract_no || 'Non-contractual service')], ['Deceased', E(c.deceased)], ['Internal ID code', `<code>${E(c.internal_ref)}</code> <span class="note">printed on the identification tag; scanned at collection and handover</span>`], ['Service type', E(c.service_type)], ['Date of death', fd(c.dod)], ['Contact', E(c.contact)], ['Place of collection', E(loc(c.loc_deceased))], ['Funeral home', E(loc(c.funeral_home))], ['Ceremony', E(loc(c.ceremony))], ['Cemetery / crematorium', E(loc(c.cemetery))], ['Funeral date & time', fdt(c.funeral_at)], ['Instructions', E(c.instructions)], ['Registered', fdt(c.registered) + ' by ' + E(c.created_by)]])}</div>
   <div class="panel"><h3>Cost of this case</h3><p class="note">Each run is counted once, in the bucket of its current cost status. Approved costs are locked versions.</p>
    <div class="grid g3">${['Budgeted', 'Planned', 'Committed', 'Provisional actual', 'Approved actual', 'Final'].map(s => `<div><div class="small muted">${T(s)}</div><div class="big" style="font-size:20px">${rs(B[s])}</div></div>`).join('')}</div>
@@ -291,8 +294,8 @@ async function caseDetail(v, id) {
    ${tbl([['Run', x => runLink(x.id)], ['Role', x => E(x.role || '')], ['Status', x => badge(x.status)], ['Vehicle', x => vehLink(x.vehicle_id)], ['Team', x => x.staff.filter(s => !s.released_at).map(s => E(s.name) + ' <span class="note">' + E(s.role) + '</span>').join('<br>')], ['Planned', x => span(x.planned_start, x.planned_end)], ['Actual', x => span(x.actual_start, x.actual_end)], ['Cost status', x => badge(x.cost.status)], ['Cost', x => rs(x.cost.total), 'r']], m.runs, { go: x => '#/operations/runs/' + x.id })}</div>`).join('') || '<p class="muted">No missions.</p>'}
   <div class="grid g2"><div class="panel"><h3>Chain of custody</h3>${tbl([['When', h => fdt(h.at)], ['Event', h => E(h.kind)], ['Location', h => E(h.location)], ['Released by', 'releasing_party'], ['Received by', 'receiving_party'], ['Document', 'doc_ref'], ['Identity check', h => E(h.id_method) + (h.id_verified ? ' ' + badge('Verified') : '') + (h.exception ? '<div class="iss warn">' + E(h.exception) + '</div>' : '')], ['Staff', h => E(h.employee)]], d.custody, { empty: 'No custody events recorded yet.' })}</div>
   <div class="panel"><h3>Incidents & expenses</h3>${tbl([['Incident', 'id'], ['When', i => fdt(i.at)], ['Category', 'category'], ['Status', i => badge(i.status)]], d.incidents, { empty: 'No incidents.' })}${tbl([['Expense', 'id'], ['Category', 'category'], ['Gross', x => rs(x.gross), 'r'], ['Status', x => badge(x.status)]], d.expenses, { empty: 'No direct expenses.' })}</div></div>
-  ${d.audit.length ? `<h2>History</h2>${auditTable(d.audit.slice(0, 60))}` : ''}`;
-  S.case = c; caseIntakePanel(c.id); if (window.schemeLinkPanel) window.schemeLinkPanel(c.id, $('#slPanel')); caseStatusPanel(c.id); caseFlowersPanel(c.id); if (window.storeCasePanel && can('store.read|case.read')) window.storeCasePanel(c.id, $('#caseStore')); if (window.billingCasePanel) window.billingCasePanel(c.id, $('#blPanel'));
+  ${d.audit.length ? `<h2>History</h2>${auditTable(d.audit.slice(0, 60))}` : ''}${S.me.simpleUi ? '</details>' : ''}`;
+  S.case = c; if (S.me.simpleUi && window.caseNextPanel) window.caseNextPanel(c.id, $('#nxPanel')); caseIntakePanel(c.id); if (window.schemeLinkPanel) window.schemeLinkPanel(c.id, $('#slPanel')); caseStatusPanel(c.id); caseFlowersPanel(c.id); if (window.storeCasePanel && can('store.read|case.read')) window.storeCasePanel(c.id, $('#caseStore')); if (window.billingCasePanel) window.billingCasePanel(c.id, $('#blPanel'));
 }
 function caseSummary(d, k) {
   const st = k.completion || {}, sumL = f => k.lines.reduce((t, l) => t + (f(l.cost) || 0), 0), other = (k.otherExpenses || []).reduce((t, x) => t + x.net, 0);
