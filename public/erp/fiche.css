@@ -83,8 +83,8 @@ button.fi-cell{cursor:pointer}button.fi-cell.av:hover{outline:2px solid var(--ok
 .fi-link{border:0;background:none;color:var(--info);font-weight:600;cursor:pointer;padding:0;font-size:12px}
 .fi-sum{position:sticky;top:12px;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;background:#fafafb}
 .fi-sum h4{margin:0;font-size:16px}
-.fi-sumlines{display:flex;flex-direction:column;gap:4px;max-height:360px;overflow:auto;padding-bottom:8px;border-bottom:1px solid var(--line)}
-.fi-sl{display:flex;justify-content:space-between;gap:8px;font-size:13px}.fi-sl em{font-style:normal;font-size:11px;color:var(--ok);font-weight:700}.fi-sl b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fi-sumlines{display:flex;flex-direction:column;gap:4px;max-height:360px;overflow-y:auto;overflow-x:hidden;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.fi-sl{display:flex;justify-content:space-between;gap:8px;font-size:13px}.fi-sl em{font-style:normal;font-size:11px;color:var(--ok);font-weight:700}.fi-sl b{font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}.fi-sl>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .fi-tot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums}
 .fi-tot.sub{font-weight:500;font-size:13px;color:var(--muted)}.fi-tot input{width:120px;min-height:32px;border:1px solid var(--line);border-radius:8px;padding:0 8px;text-align:right}
 .fi-tot.due{font-size:17px;padding-top:8px;border-top:1px solid var(--line);color:var(--navy)}

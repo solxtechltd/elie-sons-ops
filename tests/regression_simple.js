@@ -52,9 +52,9 @@ const keys = w => w.sections.map(s => s.key).join(',');
     await sales('POST', '/api/cases/' + r.id + '/sort', { client_type: 'Invoice' }); log.push('sorted ' + await st());
     await co('POST', '/api/cases/' + r.id + '/assign-sfr', { sfr_id: 'E13' }); log.push('sfr ' + await st());
     await sales('POST', '/api/cases/' + r.id + '/activate', { service_type: 'Burial', funeral_home: 'FH-RH' });
-    let p = await sales('GET', '/api/cases/' + r.id + '/progress'); log.push('active ' + p.facts.intake_status + ' fiche ' + p.facts.fiche);
+    let p = await sales('GET', '/api/cases/' + r.id + '/progress'); log.push('active ' + p.facts.intake_status + ' fiche ' + p.facts.fiche + ' ' + p.label);
     await sales('POST', '/api/fiches', { case_id: r.id }); p = await sales('GET', '/api/cases/' + r.id + '/progress'); log.push('fiche ' + p.stage + ' ' + p.facts.fiche + ' cols ' + p.columns.length);
-    const want = 'call 1 intake|sorted 2 intake|sfr 4 intake|active Active fiche null|fiche 6 Draft cols 7';
+    const want = 'call 1 intake|sorted 2 intake|sfr 4 intake|active Active fiche null Case activated|fiche 6 Draft cols 7';
     return { pass: log.join('|') === want, actual: log.join('; ') };
   });
 

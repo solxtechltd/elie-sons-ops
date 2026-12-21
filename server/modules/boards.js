@@ -124,7 +124,8 @@ function progress(ctx, caseId) {
   ctx.scope(c.branch_id, c.entity_id);
   const x = caseFacts(c), n = stageOf(c, x), st = STAGES[n - 1], col = COLUMNS.findIndex(k => k[0] === st[2]);
   const sh = has('scheme_handoffs') ? D.one('SELECT status FROM scheme_handoffs WHERE case_id=?', c.id) : null;
-  return { stage: n, label: st[1], column: st[2], stages: STAGES.length,
+  const label = n === 4 && c.intake_status === 'Active' ? 'Case activated' : st[1]; // activated, transfer not yet requested
+  return { stage: n, label, column: st[2], stages: STAGES.length,
     columns: COLUMNS.map(([key, label], i) => ({ key, label, state: i < col ? 'done' : i === col ? 'current' : 'todo' })),
     facts: { intake_status: c.intake_status || 'New', client_type: c.client_type || null, has_sfr: !!c.sfr_id, scheme: sh ? sh.status : null, hold: x.hold, transfer: x.transfer,
       fiche: x.fiche ? x.fiche.status : null, invoiced: x.invoiced, cleared: x.cleared, closed: ['Closed', 'Cancelled'].includes(c.status) } };
