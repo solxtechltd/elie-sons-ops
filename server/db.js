@@ -140,7 +140,8 @@ function migrate() {
   const cols = t => { try { return db.prepare('PRAGMA table_info(' + t + ')').all().map(c => c.name); } catch (e) { return []; } };
   const add = (t, c, def) => { const have = cols(t); if (have.length && !have.includes(c)) db.exec('ALTER TABLE ' + t + ' ADD COLUMN ' + c + ' ' + def); };
   add('expenses', 'alloc_basis', 'TEXT'); add('expenses', 'alloc', 'TEXT'); add('bookings', 'actual', 'INTEGER NOT NULL DEFAULT 0'); add('period_locks', 'exceptions', 'TEXT'); add('gps_points', 'cid', 'TEXT'); add('finance_payments', 'note', 'TEXT'); add('finance_payments', 'authorised_by', 'TEXT');
-  add('users', 'mfa_last', 'INTEGER'); add('users', 'mfa_pending', 'TEXT');
+  add('users', 'mfa_last', 'INTEGER');
+  [['district', 'TEXT'], ['locality', 'TEXT'], ['sector', 'TEXT'], ['source', 'TEXT'], ['coord_precision', 'TEXT'], ['retired', 'INTEGER NOT NULL DEFAULT 0']].forEach(([c, t]) => add('locations', c, t)); add('users', 'mfa_pending', 'TEXT');
   require('./modules').migrate(add);
   add('runs', 'expected_end', 'INTEGER');
   // funeral scheme mirror: what the Platform needs on the first call (search by NIC or name, arrears, who is covered)
@@ -148,6 +149,32 @@ function migrate() {
   [['client_type', 'TEXT'], ['intake_status', 'TEXT'], ['sfr_id', 'TEXT'], ['sales_by', 'TEXT'], ['caller_name', 'TEXT'], ['caller_phone', 'TEXT'], ['caller_relation', 'TEXT'], ['death_address', 'TEXT'], ['activated_at', 'INTEGER'], ['activated_by', 'TEXT'], ['call_sheet', 'TEXT'], ['loc_token', 'TEXT'], ['loc_token_exp', 'INTEGER']].forEach(([c, t]) => add('cases', c, t));
   [['supplier', 'TEXT'], ['supplier_url', 'TEXT'], ['test_data', 'INTEGER'], ['photo_credit', 'TEXT'], ['photo_credit_url', 'TEXT']].forEach(([c, t]) => add('flower_products', c, t)); [['delivery', 'TEXT'], ['delivery_fee', 'REAL']].forEach(([c, t]) => add('flower_orders', c, t)); add('audit_log', 'hv', 'INTEGER'); add('events', 'received_at', 'INTEGER');
   db.exec('DROP TRIGGER IF EXISTS bookings_no_overlap_ins; DROP TRIGGER IF EXISTS bookings_no_overlap_upd;');
+}
+/* Places where a death can occur in Mauritius — every public hospital, private clinic and home of rest (server/reference/mu_places.json,
+   researched from official lists). Imported once per version of the file: new places are added, existing ones are never
+   overwritten (an administrator may have corrected a pin), and a place already on file under another ID only gets its
+   district and locality filled in. The demo placeholders that stood for "a clinic" / "a nursing home" are retired from
+   the pick lists (still readable on old cases). */
+function importPlaces(fromSeed) {
+  const f = path.join(__dirname, 'reference', 'mu_places.json'); if (!fs.existsSync(f)) return;
+  if (!fromSeed && !db.prepare('SELECT COUNT(*) n FROM users').get().n) return; // database not set up yet: the seed creates its places first, then calls this
+  const data = JSON.parse(fs.readFileSync(f, 'utf8')), ver = data.version, done = db.prepare("SELECT v FROM settings WHERE k='places_import'").get();
+  if (done && JSON.parse(done.v) === ver) return;
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const existing = db.prepare('SELECT id, name, type FROM locations').all(), byName = new Map(existing.map(l => [norm(l.name), l]));
+  const ins = db.prepare('INSERT OR IGNORE INTO locations(id, name, type, lat, lng, address, geofence_m, district, locality, sector, source, coord_precision) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)');
+  const fill = db.prepare('UPDATE locations SET district=COALESCE(district, ?), locality=COALESCE(locality, ?), sector=COALESCE(sector, ?), source=COALESCE(source, ?) WHERE id=?');
+  db.exec('SAVEPOINT places_import'); // works inside the seed's transaction too
+  try {
+    for (const p of data.places) {
+      const same = byName.get(norm(p.name)) || (p.same_as && existing.find(l => l.id === p.same_as));
+      if (same) { fill.run(p.district || null, p.locality || null, p.sector || null, p.source_url || null, same.id); continue; }
+      ins.run(p.id, p.name, p.type, p.lat, p.lng, p.address || [p.locality, p.district].filter(Boolean).join(', '), p.type === 'Home of rest' ? 100 : 200, p.district || null, p.locality || null, p.sector || null, p.source_url || null, p.coord_precision || null);
+    }
+    (data.retire || []).forEach(id => db.prepare('UPDATE locations SET retired=1 WHERE id=?').run(id));
+    db.prepare("INSERT INTO settings(k, v) VALUES('places_import', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").run(JSON.stringify(ver));
+    db.exec('RELEASE places_import');
+  } catch (e) { db.exec('ROLLBACK TO places_import'); db.exec('RELEASE places_import'); throw e; }
 }
 function open(dir, file) {
   dataDir = dir; fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.join(dir, 'files'), { recursive: true }); fs.mkdirSync(path.join(dir, 'backups'), { recursive: true });
@@ -170,6 +197,7 @@ function open(dir, file) {
   // one transport base for every vehicle, not tied to any branch (the client's yard at Pointe aux Sables); the pin is approximate until set in Settings → Locations
   db.prepare("INSERT OR IGNORE INTO locations(id, name, type, lat, lng, address, geofence_m) VALUES('BASE-PAS', 'Elie & Sons base — Pointe aux Sables', 'Base', -20.1690, 57.4680, 'Pointe aux Sables (approximate position — set the exact pin)', 200)").run();
   db.prepare("INSERT OR IGNORE INTO settings(k, v) VALUES('transport_base', '\"BASE-PAS\"')").run();
+  importPlaces();
   MOD.ensure(module.exports); // reference data of the operations modules (price list, chapels, store items…), idempotent
   return db;
 }
@@ -245,4 +273,4 @@ function verifyAuditChain() {
   return { ok: true, checked: n };
 }
 const J = (s, d) => { try { return s == null ? d : JSON.parse(s); } catch (e) { return d; } };
-module.exports = { open, all, one, run, insert, update, tx, nextNo, setting, setSetting, audit, auditAlways, verifyAuditChain, J, get db() { return db; }, get dataDir() { return dataDir; }, translate };
+module.exports = { importPlaces, open, all, one, run, insert, update, tx, nextNo, setting, setSetting, audit, auditAlways, verifyAuditChain, J, get db() { return db; }, get dataDir() { return dataDir; }, translate };

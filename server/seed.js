@@ -29,6 +29,7 @@ function master(env) {
   L('MO-JUM', 'Jummah Mosque, Port Louis', 'Mosque', -20.1590, 57.5050); L('TE-KAY', 'Hindu temple — Port Louis', 'Temple', -20.1550, 57.5100); L('AIR-SSR', 'SSR International Airport — cargo terminal', 'Airport facility', -20.4300, 57.6830, { geofence_m: 400 });
   L('SVC-RT', 'Dealer service centre — Riche Terre', 'Vehicle servicing centre', -20.1300, 57.5300); L('EV-BAG', 'Public EV charger — Bagatelle', 'EV charging station', -20.2220, 57.4960);
   L('RES-VAC', 'Family residence — Vacoas (synthetic)', 'Private residence', -20.2980, 57.4780); L('RES-GDL', 'Family residence — Goodlands (synthetic)', 'Private residence', -20.0350, 57.6430); L('RES-FLQ', 'Family residence — Centre de Flacq (synthetic)', 'Private residence', -20.1900, 57.7150); L('RES-BB', 'Family residence — Beau Bassin (synthetic)', 'Private residence', -20.2270, 57.4650);
+  D.importPlaces(true); // every hospital, clinic and home of rest in Mauritius (server/reference/mu_places.json)
   [['B1', 'Port Louis', 'LE1', 'BASE-PL'], ['B2', 'Curepipe', 'LE1', 'BASE-CP'], ['B3', 'Rose-Hill', 'LE2', 'BASE-RH']].forEach(x => D.insert('branches', { id: x[0], name: x[1], entity_id: x[2], base_location: x[3] }));
   [['OPS', 'Funeral Operations'], ['FLT', 'Fleet'], ['TOMB', 'Tomb Care'], ['ADM', 'Administration']].forEach(x => D.insert('departments', { id: x[0], name: x[1] }));
   const BASE = ['Motor Vehicle Licence', 'Insurance policy', 'Vehicle registration'], FIT = BASE.concat(['Fitness certificate']);

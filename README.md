@@ -134,3 +134,12 @@ tests/           automated UAT (uat.js), mobile offline browser test, report and
 - Data is kept in that browser. A different computer or phone starts with its own sample data. Use *reset test data* (bottom of the ERP menu) to start again.
 - Limits of this edition: passwords use a simpler hash than the server, push notifications are not sent, and CSV downloads and document viewing may be blocked when opened inside Claude. The PC server edition (sections 1–8) has none of these limits and is the one that links real phones.
 - Rebuild after code changes: `node tools/build-standalone.js`.
+
+### Places of death (hospitals, clinics, homes of rest)
+
+`server/reference/mu_places.json` lists every public hospital, private clinic and home of rest in Mauritius (114 places), used by the
+first call and the wizard. Sources: Ministry of Health open data (GPS positions of hospitals and clinics, data.govmu.org) and the
+Ministry of Social Integration lists of private residential care homes, charitable institutions and the respite care centre
+(27 May 2025), checked against current news for renamed or new clinics. Places without an official GPS position carry their town's
+position (`coord_precision: "locality"`) until someone sets the exact pin in Settings → Locations. The file is imported once per
+`version`: new places are added, existing ones are never overwritten.

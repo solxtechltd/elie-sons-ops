@@ -43,6 +43,9 @@
     'Affected booking': 'Réservation affectée', 'Resource': 'Ressource', 'Delayed run': 'Trajet retardé', 'Overlap': 'Chevauchement', 'Code': 'Code', 'Error': 'Erreur', 'Severity': 'Gravité', 'Reported': 'Signalé', 'Flags': 'Alertes', 'Time': 'Heure', 'No records.': 'Aucun enregistrement.', 'day': 'jour', 'days': 'jours',
     'Enter the name of the deceased.': 'Saisissez le nom du défunt.', 'Departure from base for the collection': 'Départ de la base pour la levée du corps', 'The collection vehicle leaves the base (Pointe aux Sables) at this time; its preparation is before. Blank = as soon as possible (next 15-minute slot after 45 min).': 'Le véhicule de levée quitte la base (Pointe aux Sables) à cette heure ; sa préparation a lieu avant. Vide = dès que possible (créneau de 15 minutes suivant, après 45 min).', 'Choose the service type.': 'Choisissez le type de service.', 'The date of death cannot be in the future.': 'La date du décès ne peut pas être dans le futur.', 'Correct the highlighted fields to continue.': 'Corrigez les champs signalés pour continuer.'
   });
+  // place of death picker (every hospital, clinic and home of rest in Mauritius)
+  Object.assign(FR, { 'Hospital': 'Hôpital', 'Private clinic': 'Clinique privée', 'Home of rest': 'Maison de retraite', 'Nursing home': 'Maison de soins', 'Other': 'Autre', 'Type a name or a town to search': 'Tapez un nom ou une ville pour chercher',
+    'Choose from the matches': 'Choisissez parmi les résultats', 'No match — leave it empty and write it under details': 'Aucun résultat — laissez vide et précisez dans les détails', 'Hospital, clinic or home of rest': 'Hôpital, clinique ou maison de retraite' });
   function T(k) { return lang === 'fr' && FR[k] || k; }
   function setLang(l) { lang = l === 'fr' ? 'fr' : 'en'; try { localStorage.setItem('es-lang', lang); } catch (e) { } document.documentElement.lang = lang; }
   /* API client */

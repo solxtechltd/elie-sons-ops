@@ -1,6 +1,6 @@
 /* Fleet Connect service worker: offline app shell, Web Push display, notification click.
    API responses are never cached here — offline data is held encrypted by the app in IndexedDB. */
-const CACHE = 'fleet-connect-v6';
+const CACHE = 'fleet-connect-v7';
 const SHELL = ['/m/', '/m/index.html', '/m/app.js', '/m/app.css', '/shared/common.js', '/m/manifest.webmanifest', '/m/icon-192.png', '/m/icon-512.png', '/m/vendor/jsQR.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

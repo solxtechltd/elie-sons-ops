@@ -12,6 +12,22 @@
   const seg = (k, list, help) => `<div class="fc-seg" data-seg="${E(k)}">${list.map(o => { const v = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o; return `<button type="button" class="${String(val(k)) === String(v) ? 'on' : ''}" data-v="${E(v)}">${E(T(l))}</button>`; }).join('')}</div>${help ? `<span class="note">${E(help)}</span>` : ''}`;
   const inp = (k, l, o) => { o = o || {}; return `<label class="f ${o.w || ''}">${E(T(l))}${o.req ? ' *' : ''}${o.badge ? ` <span class="b info">${E(T(o.badge))}</span>` : ''}<input data-k="${E(k)}" type="${o.t || 'text'}" value="${E(val(k))}"${o.ph ? ` placeholder="${E(o.ph)}"` : ''}${o.max ? ` max="${E(o.max)}"` : ''}></label>`; };
   const sel = (k, l, list, o) => { o = o || {}; return `<label class="f ${o.w || ''}">${E(T(l))}<select data-k="${E(k)}"><option value="">—</option>${list.map(x => Array.isArray(x) ? opt(x[0], x[1], val(k)) : opt(x, x, val(k))).join('')}</select>${o.help ? `<span class="note">${E(o.help)}</span>` : ''}</label>`; };
+  /* place of death: only the kind chosen (hospital, clinic or home of rest), grouped by district, with a search on name and town */
+  const PLACE_TYPES = { Hospital: ['Hospital'], Clinic: ['Private clinic'], 'Home of rest': ['Home of rest', 'Nursing home'] };
+  const fold = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const placesFor = kind => (S.ref.locations || []).filter(l => (PLACE_TYPES[kind] || [].concat(...Object.values(PLACE_TYPES))).includes(l.type) && !l.retired)
+    .sort((a, b) => (a.district || '~').localeCompare(b.district || '~') || a.name.localeCompare(b.name));
+  function placeOptions(list, query) {
+    const qq = fold(query).trim(), hit = l => !qq || fold(l.name + ' ' + (l.locality || '') + ' ' + (l.district || '')).includes(qq), groups = new Map();
+    list.filter(hit).forEach(l => { const g = l.district || T('Other'); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(l); });
+    return `<option value="">${E(qq ? T('Choose from the matches') : '—')}</option>` + [...groups].map(([g, ls]) => `<optgroup label="${E(g)}">${ls.map(l => opt(l.id, l.name + (l.locality && !fold(l.name).includes(fold(l.locality)) ? ' — ' + l.locality : ''), val('loc_deceased'))).join('')}</optgroup>`).join('')
+      + (groups.size ? '' : `<option value="" disabled>${E(T('No match — leave it empty and write it under details'))}</option>`);
+  }
+  function placePicker(kind) {
+    const list = placesFor(kind), label = { Hospital: 'Hospital', Clinic: 'Private clinic', 'Home of rest': 'Home of rest' }[kind] || 'Hospital, clinic or home of rest';
+    return `<label class="f w2">${E(T(label))} <span class="note">(${list.length})</span><input id="fcPlaceQ" type="search" autocomplete="off" placeholder="${E(T('Type a name or a town to search'))}" value="${E(F.placeQ || '')}">
+      <select data-k="loc_deceased">${placeOptions(list, F.placeQ)}</select><span class="note">${E(T('Not in the list? Leave it empty and write it under details.'))}</span></label>`;
+  }
   const q = (label, body) => `<div class="fc-q"><div class="fc-ql">${E(T(label))}</div>${body}</div>`;
   const today = () => new Date().toISOString().slice(0, 10);
   const owing = s => s && s.months_outstanding > 0;
@@ -61,14 +77,14 @@
   }
   /* 3 — the deceased */
   function step3() {
-    const abroad = val('death_place') === 'Outside Mauritius', kind = val('place_kind'), places = (S.ref.locations || []).filter(l => /hospital|clinic|home of rest/i.test(l.type || ''));
+    const abroad = val('death_place') === 'Outside Mauritius', kind = val('place_kind');
     const fromScheme = F.scheme && F.member >= 0;
     return `<h3>${E(T('The deceased'))}</h3>
       <div class="fg">${inp('deceased', 'Name of deceased', { req: true, w: 'w2', badge: fromScheme ? 'From scheme' : '' })}${inp('maiden_name', 'Maiden name')}${inp('nic', 'NIC number', { ph: 'A0101601234567', badge: fromScheme && val('nic') ? 'From scheme' : '' })}${inp('dod', 'Date of death', { t: 'date', max: today() })}${inp('deceased_address', 'Address of deceased', { w: 'w2' })}</div>
       ${q('Cause of death', seg('cause', opts.cause || []))}
       ${q('Place of death', seg('death_place', opts.death_place || []) + (abroad
         ? `<div class="iss warn"><b>${E(T('Repatriation required'))}</b></div><div class="fg">${inp('death_country', 'Country')}${inp('place_detail', 'Location', { ph: T('City, hospital or address'), w: 'w2' })}${inp('repatriation_detail', 'Repatriation details', { w: 'w3' })}</div>`
-        : `${seg('place_kind', opts.place_kind || [])}<div class="fg">${kind && kind !== 'Residence' ? sel('loc_deceased', 'Hospital, clinic or home of rest', places.map(l => [l.id, l.name]), { w: 'w2', help: T('Not in the list? Leave it empty and write it under details.') }) : ''}${inp('place_detail', kind === 'Residence' ? 'Address and directions' : 'Details (ward, room, directions)', { w: kind && kind !== 'Residence' ? '' : 'w3' })}</div>`))}
+        : `${seg('place_kind', opts.place_kind || [])}<div class="fg">${kind && kind !== 'Residence' ? placePicker(kind) : ''}${inp('place_detail', kind === 'Residence' ? 'Address and directions' : 'Details (ward, room, directions)', { w: kind && kind !== 'Residence' ? '' : 'w3' })}</div>`))}
       ${q('Doctor to certify the death?', seg('doc', [['Yes', 'Yes'], ['No', 'No']]) + (val('doc') === 'Yes' ? `<div class="fg">${inp('doctor_name', 'Name of doctor', { w: 'w2' })}</div>` : val('doc') === 'No'
         ? `<div class="fc-ql sub">${E(T('Elie & Sons doctor to certify?'))}</div>${seg('esdoc', [['Yes', 'Yes'], ['No', 'No']])}${val('esdoc') === 'Yes' ? `<p class="note">${E(T('The Elie & Sons doctor will certify.'))}</p>` : val('esdoc') === 'No' ? `<div class="iss warn">${E(T('No doctor arranged — follow up.'))}</div>` : ''}` : ''))}
       <p class="err" id="fcErr3"></p>
@@ -150,7 +166,7 @@
   }
   function wire(V) {
     V.addEventListener('click', ev => {
-      const s = ev.target.closest('.fc-seg button'); if (s) { const k = s.parentNode.dataset.seg, v = s.dataset.v; set(k, val(k) === v ? '' : v); if (k === 'death_place' || k === 'place_kind') { set('loc_deceased', ''); } if (k === 'doc') set('esdoc', ''); FC.dirty = true; draw(); return; }
+      const s = ev.target.closest('.fc-seg button'); if (s) { const k = s.parentNode.dataset.seg, v = s.dataset.v; set(k, val(k) === v ? '' : v); if (k === 'death_place' || k === 'place_kind') { set('loc_deceased', ''); F.placeQ = ''; } if (k === 'doc') set('esdoc', ''); FC.dirty = true; draw(); return; }
       const b = ev.target.closest('[data-fc]'); if (!b) return; const a = b.dataset.fc;
       if (a === 'yes' && EXT()) { F.scheme = 'ext'; F.member = null; F.step = 2; draw(); setTimeout(() => { const i = V.querySelector('[data-k=fs_number]'); if (i) i.focus(); }); }
       else if (a === 'yes') { F.scheme = null; F.member = null; F.step = 2; draw(); setTimeout(() => { const i = V.querySelector('#fcQ'); if (i) i.focus(); }); }
@@ -164,6 +180,8 @@
     });
     V.addEventListener('input', ev => {
       const el = ev.target; if (el.id === 'fcQ') { F.q = el.value; if (F.scheme) { F.scheme = null; F.member = null; draw(); const i = V.querySelector('#fcQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); } search(); return; }
+      if (el.id === 'fcPlaceQ') { F.placeQ = el.value; const s = V.querySelector('select[data-k=loc_deceased]'), list = placesFor(val('place_kind'));
+        s.innerHTML = placeOptions(list, el.value); const m = [...s.options].filter(o => o.value); if (m.length === 1) { s.value = m[0].value; set('loc_deceased', m[0].value); } return; }
       if (el.dataset.k) { set(el.dataset.k, el.type === 'checkbox' ? el.checked : el.value); FC.dirty = true; }
     });
     V.addEventListener('change', ev => {

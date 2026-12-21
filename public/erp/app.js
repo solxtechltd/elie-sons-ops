@@ -141,7 +141,7 @@ ACT.file = d => openFile(d.id);
 const fileLink = id => id ? `<button class="btn sm" data-act="file" data-id="${E(id)}">View document</button>` : '<span class="b bad">No file</span>';
 const loc = id => { const l = S.ref && S.ref.locations.find(x => x.id === id); return l ? l.name : id || '—'; };
 const empName = id => { const e = S.ref && S.ref.employees.find(x => x.id === id); return e ? e.name : id || '—'; };
-const locOpts = types => S.ref.locations.filter(l => !types || types.includes(l.type)).map(l => [l.id, l.name + ' (' + l.type + ')']);
+const locOpts = types => S.ref.locations.filter(l => (!types || types.includes(l.type)) && !l.retired).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name)).map(l => [l.id, l.name + (l.locality && !l.name.includes(l.locality) ? ' — ' + l.locality : '') + ' (' + T(l.type) + ')']);
 const runLink = id => `<a href="#/operations/runs/${E(id)}">${E(id)}</a>`;
 const caseLink = id => id ? `<a href="#/operations/cases/${E(id)}">${E(id)}</a>` : 'Non-funeral';
 const vehLink = id => id ? `<a href="#/fleet/vehicles/${E(id)}">${E(id)}</a>` : '<span class="b warn">No vehicle</span>';
@@ -362,7 +362,7 @@ function wStep1(el) {
   const c = W.c, tpl = S.ref.templates;
   const defTpl = c.template || ({ Burial: 'BURIAL', Cremation: 'CREMATION', Repatriation: 'REPAT', 'Collection only': c.loc_deceased && /^H-/.test(c.loc_deceased) ? 'HOSP_COLL' : 'RES_COLL', Emergency: 'EMERGENCY' }[c.service_type]) || tpl[0].id;
   el.innerHTML = `<form id="wzF" class="panel">${W.forCase ? `<p class="note">Adding missions to existing case <b>${E(W.forCase)}</b>.</p>` : ''}<h3>Operation template</h3>${fields([{ k: 'template', l: 'Template', t: 'select', o: tpl.map(t => [t.id, t.name]), v: defTpl, req: true, blank: false, w: 'w2', help: 'The template proposes missions, vehicle runs and routes. You can change everything in the next step.' }])}
-   <h3>Places</h3>${fields([{ k: 'loc_deceased', l: 'Place of collection (hospital, residence, clinic…)', t: 'select', o: locOpts(['Hospital', 'Residence', 'Private clinic', 'Police or forensic facility', 'Airport facility', 'Other']), v: c.loc_deceased }, { k: 'funeral_home', l: 'Funeral home / mortuary', t: 'select', o: locOpts(['Funeral home']), v: c.funeral_home }, { k: 'ceremony', l: 'Place of ceremony', t: 'select', o: locOpts(['Church', 'Temple', 'Mosque', 'Residence', 'Funeral home', 'Other']), v: c.ceremony }, { k: 'cemetery', l: 'Cemetery / crematorium', t: 'select', o: locOpts(['Cemetery', 'Crematorium', 'Airport facility']), v: c.cemetery }])}
+   <h3>Places</h3>${fields([{ k: 'loc_deceased', l: 'Place of collection (hospital, residence, clinic…)', t: 'select', o: locOpts(['Hospital', 'Private clinic', 'Home of rest', 'Nursing home', 'Residence', 'Private residence', 'Police or forensic facility', 'Airport facility', 'Other']), v: c.loc_deceased }, { k: 'funeral_home', l: 'Funeral home / mortuary', t: 'select', o: locOpts(['Funeral home']), v: c.funeral_home }, { k: 'ceremony', l: 'Place of ceremony', t: 'select', o: locOpts(['Church', 'Temple', 'Mosque', 'Residence', 'Funeral home', 'Other']), v: c.ceremony }, { k: 'cemetery', l: 'Cemetery / crematorium', t: 'select', o: locOpts(['Cemetery', 'Crematorium', 'Airport facility']), v: c.cemetery }])}
    <h3>Timing (Mauritius time)</h3>${fields([{ k: 'collect_at', l: T('Departure from base for the collection'), t: 'datetime', v: c.collect_at, help: T('The collection vehicle leaves the base (Pointe aux Sables) at this time; its preparation is before. Blank = as soon as possible (next 15-minute slot after 45 min).') }, { k: 'funeral_at', l: 'Funeral (ceremony start)', t: 'datetime', v: c.funeral_at }, { k: 'instructions', l: 'Special instructions', t: 'textarea', v: c.instructions, w: 'w2' }])}</form>` + wNav(!W.forCase, 'Generate operation');
 }
 async function wNext1() {
@@ -633,7 +633,7 @@ ACT.qcRelease = () => S.fs.collectionOnly ? qcAsk(T('Release to the family or fu
   : qcAsk('Release to the transfer team', 'released', [{ k: 'to', l: 'Released to (team leader or hearse driver)', req: true }], [], 'The hearse can then collect the body. A vehicle cannot collect a checked-in body before the QC checklist is completed.');
 
 /* ======================================================================= INTAKE AND SALES OPERATION (the client's mind map: platform → sales lists → QC transfer) */
-const placeOpts = () => (S.ref.locations || []).filter(l => !['Branch', 'Base', 'Vehicle servicing centre', 'EV charging station'].includes(l.type)).map(l => [l.id, l.name + ' · ' + l.type]);
+const placeOpts = () => (S.ref.locations || []).filter(l => !['Branch', 'Base', 'Vehicle servicing centre', 'EV charging station'].includes(l.type) && !l.retired).map(l => [l.id, l.name + ' · ' + l.type]);
 const morgueOpts = () => (S.ref.locations || []).filter(l => l.type === 'Funeral home').map(l => [l.id, l.name]);
 /* The telephonist's call sheet ("Attendance by telephonist"), same sections as the paper form. Used to register a call and to amend it later. */
 function callFields(sh, o, c) {

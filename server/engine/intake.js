@@ -261,7 +261,7 @@ function cancelRequest(ctx, reqId, reason) {
 }
 /* ---------- pinning the place of death on the map (the telephonist only has an address) ---------- */
 function pinPlace(ctx, c, xy, source) {
-  const sh = D.J(c.call_sheet, {}), kind = { Residence: 'Private residence', Hospital: 'Hospital', Clinic: 'Private clinic', 'Home of rest': 'Nursing home' }[sh.place_kind] || 'Private residence';
+  const sh = D.J(c.call_sheet, {}), kind = { Residence: 'Private residence', Hospital: 'Hospital', Clinic: 'Private clinic', 'Home of rest': 'Home of rest' }[sh.place_kind] || 'Private residence';
   const name = ((sh.place_kind || 'Residence') + ' — ' + (sh.deceased_address || c.death_address || sh.contact_address || c.id)).slice(0, 120);
   const id = rid('LOC'); D.insert('locations', { id, name, type: kind, lat: xy.lat, lng: xy.lng, address: c.death_address || sh.deceased_address || null, access: sh.place_detail || null, geofence_m: 150, branch_id: c.branch_id });
   D.update('cases', c.id, { loc_deceased: id, loc_token: null });
