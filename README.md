@@ -37,7 +37,13 @@ All test accounts use the password **ElieSons2026**.
 | Fleet | `fleet` / `fleet2` | Fleet Manager / Maintenance Officer |
 | Operations | `ops` | Operations Manager (also employee E01, Jean-Marc) |
 | Dispatch | `dispatcher`, `dispatcher2` | Dispatcher (two, for simultaneous-booking tests) |
-| Coordinator | `coordinator` | Funeral Coordinator |
+| Coordinator | `coordinator` | Funeral Coordinator (assigns the SFR) |
+| Telephonist | `platform` | Platform Agent (first call) |
+| Sales | `sales` | Sales Officer |
+| Planning | `planning` | Planning Officer |
+| Quality control | `qc` | QC Officer (transfers, morgue, rental returns) |
+| Store | `store` | Store Manager |
+| Florist | `florist` | Florist |
 | HR | `hr` | HR Officer |
 | Audit | `auditor` | Read-only |
 | Branch user | `rosehill` | Restricted to the Rose-Hill branch |
@@ -48,6 +54,7 @@ All test accounts use the password **ElieSons2026**.
 | `ravi` | E02 Ravi Ramdin | Driver |
 | `kevin` | E04 Kevin Ah-Kong | Driver |
 | `nadeem` | E06 Nadeem Joomun | Driver / assistant |
+| `sfr`, `sfr2` | E13, E14 | Funeral representatives (SFR) |
 | `yannick` | E10 Yannick Rose | Night driver |
 | `anil` | E11 Anil Bhujun | Driver, **licence expired** (test case) |
 | `fabrice`, `vikash`, `chris` | E05, E08, E12 | Funeral assistants (E12 is on leave) |
